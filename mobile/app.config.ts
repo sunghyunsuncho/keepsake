@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 import {
   AndroidConfig,
@@ -98,6 +101,20 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       { userTrackingPermission: '내 관심사에 맞는 광고를 보여 주는 데 사용됩니다. 허용하지 않아도 앱의 모든 기능을 쓸 수 있어요.' },
     ],
   ];
+  // Android 푸시(FCM)용 Firebase 설정 파일. 없으면 Android가 푸시 토큰을 받지 못해 서버 알림(댓글·새 사진·구독 유예)이
+  // 하나도 오지 않는다. 시크릿은 아니지만 Firebase 콘솔에서 받아 와야 하는 파일이라 있을 때만 연결한다 (vernissage와 같다).
+  // EAS 빌드에서는 파일 환경변수 GOOGLE_SERVICES_JSON(eas env:create --type file)으로도 넘길 수 있다.
+  const googleServicesFile =
+    process.env.GOOGLE_SERVICES_JSON ||
+    (fs.existsSync(path.join(__dirname, 'google-services.json')) ? './google-services.json' : undefined);
+  if (process.env.EAS_BUILD === 'true' && appEnv === 'production' && !googleServicesFile) {
+    throw new Error('Production builds require google-services.json (Android push notifications).');
+  }
+  const android = {
+    ...config.android,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
+    ...(mapsApiKey ? { config: { ...config.android?.config, googleMaps: { apiKey: mapsApiKey } } } : {}),
+  };
   // Sentry 플러그인은 빌드 중 소스맵을 올리는데, 토큰이 없으면 빌드가 실패한다.
   // SENTRY_AUTH_TOKEN은 EAS Secret이라 클라우드 빌드에만 들어오므로, 로컬 빌드는 업로드 없이 만든다.
   // 앱의 오류 수집은 DSN만 있으면 되므로 플러그인이 없어도 동작한다.
@@ -109,9 +126,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   return withAndroidAccentColor(
     withOptionalHardwareFeatures({
       ...(config as ExpoConfig),
-      android: mapsApiKey
-        ? { ...config.android, config: { ...config.android?.config, googleMaps: { apiKey: mapsApiKey } } }
-        : config.android,
+      android,
       plugins: [...plugins, ...googlePlugin, ...adsPlugins],
     }),
   );

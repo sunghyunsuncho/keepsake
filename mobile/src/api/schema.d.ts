@@ -61,6 +61,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link
+         * @description 지금 계정에 로그인 방법을 더한다. Apple로 쓰던 계정에 Google을 더해 두면 Android에서도 같은
+         *     계정에 들어온다.
+         *
+         *     그 Apple/Google 계정이 이미 다른 Keepsake 계정에 쓰이고 있으면, 그 계정이 비어 있을 때만
+         *     지우고 옮긴다 (예: Android에서 Google로 먼저 들어가 봤다). 기록이 있으면 409로 거절한다.
+         *     이메일이 같다고 자동으로 잇지 않는다 (Apple 이메일 가리기, 남의 계정이 붙는 위험).
+         */
+        post: operations["auth_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/link/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink
+         * @description 로그인 방법을 뺀다. 마지막 하나는 뺄 수 없다 (그 계정에 다시 들어올 방법이 없어진다).
+         */
+        delete: operations["auth_unlink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account": {
         parameters: {
             query?: never;
@@ -771,6 +816,8 @@ export interface components {
             usage: components["schemas"]["StorageUsage"];
             /** Has Records */
             has_records: boolean;
+            /** Sign In Methods */
+            sign_in_methods: ("apple" | "google")[];
         };
         /** AddItemsRequest */
         AddItemsRequest: {
@@ -969,7 +1016,7 @@ export interface components {
              * Event Type
              * @enum {string}
              */
-            event_type: "app_open" | "screen_view" | "photos_kept" | "review_skipped" | "memo_edited" | "album_created" | "photos_cleaned" | "local_imported" | "subscribed";
+            event_type: "app_open" | "screen_view" | "photos_kept" | "review_skipped" | "memo_edited" | "album_created" | "photos_cleaned" | "local_imported" | "subscribed" | "moments_searched" | "moment_shared";
             /** Entity Ref */
             entity_ref?: string | null;
             /** Properties */
@@ -1075,6 +1122,16 @@ export interface components {
             /** Over If Removed */
             over_if_removed: boolean;
         };
+        /** LinkRequest */
+        LinkRequest: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "apple" | "google";
+            /** Identity Token */
+            identity_token: string;
+        };
         /** MemberOut */
         MemberOut: {
             /** User Id */
@@ -1101,6 +1158,8 @@ export interface components {
             is_me: boolean;
             /** Blocked */
             blocked: boolean;
+            /** Notify New Items */
+            notify_new_items?: boolean | null;
         };
         /** MyItemRow */
         MyItemRow: {
@@ -1379,6 +1438,11 @@ export interface components {
             /** Has More */
             has_more: boolean;
         };
+        /** SignInMethods */
+        SignInMethods: {
+            /** Providers */
+            providers: ("apple" | "google")[];
+        };
         /** SignInRequest */
         SignInRequest: {
             /**
@@ -1472,6 +1536,8 @@ export interface components {
             display_name?: string | null;
             /** Allocated Bytes */
             allocated_bytes?: number | null;
+            /** Notify New Items */
+            notify_new_items?: boolean | null;
         };
         /** UpdateSharedAlbumRequest */
         UpdateSharedAlbumRequest: {
@@ -1586,6 +1652,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auth_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auth_unlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "apple" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
                 };
             };
             /** @description Validation Error */

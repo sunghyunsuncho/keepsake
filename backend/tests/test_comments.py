@@ -266,6 +266,8 @@ def test_push_uses_each_devices_language(client, db, monkeypatch):
         ("アルバム", "日本語", "/shared-albums/a"),
         ("앨범", "한국어", "/shared-albums/a"),
     ]
+    # Android는 앱이 만든 알림 채널로 받는다 (FCM 기본 채널이 아니라).
+    assert {m["channelId"] for m in sent} == {jobs.ANDROID_CHANNEL_ID}
 
 
 def test_signed_out_device_stops_getting_notifications(client, db):

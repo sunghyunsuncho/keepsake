@@ -5,9 +5,15 @@ import { Platform } from 'react-native';
 import { cloudApi } from '@/lib/cloud/session';
 import { getCurrentLanguage, localizeText } from '@/lib/i18n';
 
-// 서버가 보내는 알림(구독 만료 후 유예 알림, 공유 앨범의 내 사진에 달린 댓글)을 받을 Expo 푸시 토큰을 서버에 알린다.
+// 서버가 보내는 알림(구독 만료 후 유예 알림, 공유 앨범의 댓글·새 사진·용량 안내)을 받을 Expo 푸시 토큰을 서버에 알린다.
 // 알림 문구는 서버가 만들므로 앱 언어도 함께 보낸다 (언어를 바꾸면 다시 알린다).
 // EAS 프로젝트가 연결되지 않은 개발 빌드에서는 토큰을 받을 수 없으므로 건너뛴다.
+
+/**
+ * 서버 알림을 받는 Android 알림 채널. 서버가 같은 ID로 보낸다 (backend/app/jobs.py ANDROID_CHANNEL_ID).
+ * ID는 이미 만들어진 기기가 있어 바꾸지 않는다 (바꾸면 옛 채널이 설정에 남는다). 이름은 다시 만들 때 바뀐다.
+ */
+const PUSH_CHANNEL_ID = 'cloud';
 
 const projectId: string | undefined =
   Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
@@ -20,8 +26,10 @@ export async function registerPushToken({ ask }: { ask: boolean }) {
     if (!granted && ask) granted = (await Notifications.requestPermissionsAsync()).granted;
     if (!granted) return;
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('cloud', {
-        name: localizeText(getCurrentLanguage(), '안전 보관'),
+      // 토큰을 알릴 때마다 만든다 (같은 ID면 이름만 앱 언어로 바뀐다. 언어를 바꾸면 다시 불린다).
+      await Notifications.setNotificationChannelAsync(PUSH_CHANNEL_ID, {
+        name: localizeText(getCurrentLanguage(), '공유 앨범·안전 보관'),
+        description: localizeText(getCurrentLanguage(), '공유 앨범의 댓글과 새 사진, 안전 보관 구독 안내'),
         importance: Notifications.AndroidImportance.DEFAULT,
       });
     }

@@ -14,6 +14,7 @@ type TranslationKey = keyof typeof copy.ko;
 const copy = {
   ko: {
     language: '언어',
+    appLock: '앱 잠금',
     chooseLanguage: '언어 선택',
     cancel: '취소',
     deviceLibrary: '기기 사진첩',
@@ -57,7 +58,7 @@ const copy = {
     welcomeLightText: '남기지 않은 사진은 정리 후보로 모여 한 번에 지울 수 있어요. 고르기 알림을 켜 두면 사진이 쌓이기 전에 알려드려요.',
   },
   en: {
-    language: 'Language', chooseLanguage: 'Choose language', cancel: 'Cancel', deviceLibrary: 'Device Library', secureLibrary: 'Secure Library', choosePhotos: 'Choose Photos', settings: 'Settings', account: 'Account', helpAndInfo: 'Help & Information', terms: 'Terms of Service', privacy: 'Privacy Policy', startPoint: 'Reset review point', notSet: 'Not set', savedRecords: 'Saved memories', resetStartTitle: 'Reset your review starting point?', resetStartMessage: 'Your saved photos will stay. You can choose a new starting point the next time you open Choose Photos.', reset: 'Reset', signedInAccount: 'Signed-in account', notSignedIn: 'Not signed in', localOnly: 'Your memories are only on this device', signInAndBackup: 'Sign in to back up your memories', subscribeAgain: 'Subscribe again', startSecureStorage: 'Start secure photo storage', loadingAccount: 'Loading account information', secureStorageActive: 'Secure storage · Your photos are protected', subscriptionEnded: 'Subscription ended · Download photos for 30 days', freeBackup: 'Free · Your memories are backed up', version: 'Version', contact: 'Contact', openSource: 'Open-source licenses', ad: 'Ad', adPrivacy: 'Ad privacy choices', blockedUsers: 'Blocked people', close: 'Close', reminder: 'Photo review reminders', reminderFrequency: 'Reminder frequency', reminderTime: 'Reminder time', allowNotifications: 'Allow notifications',
+    language: 'Language', appLock: 'App Lock', chooseLanguage: 'Choose language', cancel: 'Cancel', deviceLibrary: 'Device Library', secureLibrary: 'Secure Library', choosePhotos: 'Choose Photos', settings: 'Settings', account: 'Account', helpAndInfo: 'Help & Information', terms: 'Terms of Service', privacy: 'Privacy Policy', startPoint: 'Reset review point', notSet: 'Not set', savedRecords: 'Saved memories', resetStartTitle: 'Reset your review starting point?', resetStartMessage: 'Your saved photos will stay. You can choose a new starting point the next time you open Choose Photos.', reset: 'Reset', signedInAccount: 'Signed-in account', notSignedIn: 'Not signed in', localOnly: 'Your memories are only on this device', signInAndBackup: 'Sign in to back up your memories', subscribeAgain: 'Subscribe again', startSecureStorage: 'Start secure photo storage', loadingAccount: 'Loading account information', secureStorageActive: 'Secure storage · Your photos are protected', subscriptionEnded: 'Subscription ended · Download photos for 30 days', freeBackup: 'Free · Your memories are backed up', version: 'Version', contact: 'Contact', openSource: 'Open-source licenses', ad: 'Ad', adPrivacy: 'Ad privacy choices', blockedUsers: 'Blocked people', close: 'Close', reminder: 'Photo review reminders', reminderFrequency: 'Reminder frequency', reminderTime: 'Reminder time', allowNotifications: 'Allow notifications',
     howToUse: 'How to use', plansGuide: 'Plans', comparePlans: 'Compare plans', skip: 'Skip', next: 'Next', getStarted: 'Get started',
     welcomePickTitle: 'Keep only the photos that matter',
     welcomePickText: 'Choose Photos shows your photos in order, starting after the last one you reviewed. Keep the few you will still want to see in ten years, and jot down the story behind them.',
@@ -69,7 +70,7 @@ const copy = {
     welcomeLightText: 'Photos you did not keep become cleanup candidates you can delete all at once. Turn on reminders and we will nudge you before photos pile up.',
   },
   ja: {
-    language: '言語', chooseLanguage: '言語を選択', cancel: 'キャンセル', deviceLibrary: 'デバイスライブラリ', secureLibrary: 'セキュアライブラリ', choosePhotos: '写真を選ぶ', settings: '設定', account: 'アカウント', helpAndInfo: 'ヘルプと情報', terms: '利用規約', privacy: 'プライバシーポリシー', startPoint: '見直し位置をリセット', notSet: '未設定', savedRecords: '残した思い出', resetStartTitle: '開始位置をリセットしますか？', resetStartMessage: '残した写真はそのままです。次に「写真を選ぶ」を開いたときに、あらためて決められます。', reset: 'リセット', signedInAccount: 'ログイン中のアカウント', notSignedIn: 'ログインしていません', localOnly: '思い出はこのデバイスにのみ保存されています', signInAndBackup: 'ログインして思い出をバックアップ', subscribeAgain: '再登録する', startSecureStorage: '写真の安全保管を始める', loadingAccount: 'アカウント情報を読み込んでいます', secureStorageActive: '安全保管 · 写真も保管されています', subscriptionEnded: 'サブスクリプション終了 · 30日間写真をダウンロードできます', freeBackup: '無料 · 思い出をバックアップしています', version: 'バージョン', contact: 'お問い合わせ', openSource: 'オープンソースライセンス', ad: '広告', adPrivacy: '広告のプライバシー設定', blockedUsers: 'ブロックした人', close: '閉じる', reminder: '写真を選ぶリマインダー', reminderFrequency: 'リマインダーの頻度', reminderTime: '通知時刻', allowNotifications: '通知を許可する',
+    language: '言語', appLock: 'アプリのロック', chooseLanguage: '言語を選択', cancel: 'キャンセル', deviceLibrary: 'デバイスライブラリ', secureLibrary: 'セキュアライブラリ', choosePhotos: '写真を選ぶ', settings: '設定', account: 'アカウント', helpAndInfo: 'ヘルプと情報', terms: '利用規約', privacy: 'プライバシーポリシー', startPoint: '見直し位置をリセット', notSet: '未設定', savedRecords: '残した思い出', resetStartTitle: '開始位置をリセットしますか？', resetStartMessage: '残した写真はそのままです。次に「写真を選ぶ」を開いたときに、あらためて決められます。', reset: 'リセット', signedInAccount: 'ログイン中のアカウント', notSignedIn: 'ログインしていません', localOnly: '思い出はこのデバイスにのみ保存されています', signInAndBackup: 'ログインして思い出をバックアップ', subscribeAgain: '再登録する', startSecureStorage: '写真の安全保管を始める', loadingAccount: 'アカウント情報を読み込んでいます', secureStorageActive: '安全保管 · 写真も保管されています', subscriptionEnded: 'サブスクリプション終了 · 30日間写真をダウンロードできます', freeBackup: '無料 · 思い出をバックアップしています', version: 'バージョン', contact: 'お問い合わせ', openSource: 'オープンソースライセンス', ad: '広告', adPrivacy: '広告のプライバシー設定', blockedUsers: 'ブロックした人', close: '閉じる', reminder: '写真を選ぶリマインダー', reminderFrequency: 'リマインダーの頻度', reminderTime: '通知時刻', allowNotifications: '通知を許可する',
     howToUse: '使い方', plansGuide: 'プランのご案内', comparePlans: 'プランを比較', skip: 'スキップ', next: '次へ', getStarted: 'はじめる',
     welcomePickTitle: '残したい写真だけを選ぶ',
     welcomePickText: '「写真を選ぶ」では、前回見た写真の次から順番に表示します。十年後も見返したい数枚だけを選んで残し、そのときの思い出をメモしておきましょう。',
@@ -539,6 +540,46 @@ const legacyText: Record<string, { en: string; ja: string }> = {
   '눌러서 구성원에게 이야기를 들려주세요': { en: 'Tap to tell everyone the story', ja: 'タップしてみんなに思い出を伝えましょう' },
   '새 버전을 준비하고 있어요': { en: 'Getting the latest version ready', ja: '最新バージョンを準備しています' },
   '차단한 사람 목록을 불러오지 못했어요.': { en: 'Couldn’t load the people you’ve blocked.', ja: 'ブロックした人の一覧を読み込めませんでした。' },
+  '공유 앨범·안전 보관': { en: 'Shared albums & Secure Storage', ja: '共有アルバム・安全保管' },
+  '공유 앨범의 댓글과 새 사진, 안전 보관 구독 안내': { en: 'Comments and new photos in shared albums, and Secure Storage subscription notices', ja: '共有アルバムのコメントと新しい写真、安全保管のサブスクリプションのお知らせ' },
+  '로그인 방법': { en: 'Sign-in method', ja: 'ログイン方法' },
+  '연결됨': { en: 'Linked', ja: '連携済み' },
+  '연결 끊기': { en: 'Unlink', ja: '連携を解除' },
+  '연결을 끊으면 이 방법으로는 이 계정에 로그인할 수 없어요.': { en: 'If you unlink it, you can’t sign in to this account this way.', ja: '連携を解除すると、この方法ではこのアカウントにログインできなくなります。' },
+  '로그인 방법이 하나뿐이라 끊을 수 없어요.': { en: 'This is your only sign-in method, so it can’t be unlinked.', ja: 'ログイン方法がひとつだけなので、解除できません。' },
+  '연결을 끊지 못했어요': { en: 'Couldn’t unlink', ja: '連携を解除できませんでした' },
+  'Google을 연결했어요': { en: 'Google is linked', ja: 'Googleを連携しました' },
+  'Apple을 연결했어요': { en: 'Apple is linked', ja: 'Appleを連携しました' },
+  '이제 Android에서도 Google로 로그인하면 이 계정의 기록과 사진을 그대로 볼 수 있어요.': { en: 'Now you can sign in with Google on Android too and see this account’s memories and photos.', ja: 'これからはAndroidでもGoogleでログインすれば、このアカウントの思い出と写真をそのまま見られます。' },
+  '이제 Apple로 로그인해도 이 계정으로 들어와요.': { en: 'Signing in with Apple now opens this account too.', ja: 'これからはAppleでログインしても、このアカウントに入ります。' },
+  '이미 다른 계정에서 쓰고 있어요': { en: 'Already used by another account', ja: 'すでに別のアカウントで使われています' },
+  '이 로그인은 기록이 있는 다른 Keepsake 계정에 쓰이고 있어서 연결할 수 없어요. 두 계정의 기록을 합치지는 않아요. 다른 계정으로 연결하거나, 그 계정에서 기록을 정리한 뒤 다시 시도해 주세요.': { en: 'This sign-in is used by another Keepsake account that has memories, so it can’t be linked. The two accounts’ memories aren’t merged. Link a different account, or clear out that account and try again.', ja: 'このログインは、思い出がある別のKeepsakeアカウントで使われているため連携できません。2つのアカウントの思い出は統合しません。別のアカウントを連携するか、そのアカウントの思い出を整理してから、もう一度お試しください。' },
+  '연결하지 못했어요': { en: 'Couldn’t link', ja: '連携できませんでした' },
+  'Android 휴대폰으로 바꿔도 이 사진을 보려면 Google 로그인도 연결해 두세요. 설정 > 계정에서도 할 수 있어요.': { en: 'To keep seeing these photos if you switch to an Android phone, link Google sign-in too. You can also do this in Settings > Account.', ja: 'Androidのスマホに替えてもこの写真を見られるように、Googleログインも連携しておきましょう。設定 > アカウントからもできます。' },
+  'Google 연결하기': { en: 'Link Google', ja: 'Googleを連携' },
+  '기록 찾기': { en: 'Search memories', ja: '思い出を探す' },
+  '메모나 장소로 찾기': { en: 'Search notes and places', ja: 'メモや場所で探す' },
+  '검색어 지우기': { en: 'Clear search', ja: '検索語を消去' },
+  '남긴 메모와 장소에서 찾아요. 여러 낱말을 띄어 쓰면 모두 들어 있는 기록을 찾아요.': { en: 'Searches the notes and places you saved. Separate words with spaces to find memories that contain all of them.', ja: '残したメモと場所から探します。スペースで区切って複数の言葉を入れると、すべてを含む思い出を探します。' },
+  '찾는 기록이 없어요.': { en: 'No memories found.', ja: '見つかる思い出がありません。' },
+  '다른 앱으로 보내기': { en: 'Share to another app', ja: 'ほかのアプリに送る' },
+  '보낼 수 있는 사진이 없어요': { en: 'There’s no photo to share', ja: '送れる写真がありません' },
+  '기기 사진첩에서 지워졌고 안전 보관에도 없는 사진이에요.': { en: 'This photo was deleted from your device library and isn’t in Secure Storage either.', ja: 'デバイスのライブラリから削除されていて、安全保管にもない写真です。' },
+  '사진을 보내지 못했어요': { en: 'Couldn’t share the photo', ja: '写真を送れませんでした' },
+  '인터넷 연결을 확인하고 다시 시도해 주세요.': { en: 'Check your internet connection and try again.', ja: 'インターネット接続を確認して、もう一度お試しください。' },
+  'Keepsake가 잠겨 있어요': { en: 'Keepsake is locked', ja: 'Keepsakeはロックされています' },
+  '얼굴·지문 인식이나 휴대폰 암호로 열어 주세요.': { en: 'Unlock with your face, fingerprint, or phone passcode.', ja: '顔認証・指紋認証か、スマホのパスコードで開いてください。' },
+  '잠금 풀기': { en: 'Unlock', ja: 'ロックを解除' },
+  'Keepsake 잠금 풀기': { en: 'Unlock Keepsake', ja: 'Keepsakeのロックを解除' },
+  '앱 잠금 켜기': { en: 'Turn on App Lock', ja: 'アプリのロックをオン' },
+  '앱 잠금 끄기': { en: 'Turn off App Lock', ja: 'アプリのロックをオフ' },
+  '휴대폰 화면 잠금을 먼저 설정해 주세요': { en: 'Set up a screen lock on your phone first', ja: '先にスマホの画面ロックを設定してください' },
+  '앱 잠금은 휴대폰의 Face ID·지문·암호로 풀어요. 휴대폰 설정에서 화면 잠금을 켠 뒤 다시 시도해 주세요.': { en: 'App Lock opens with your phone’s face or fingerprint unlock or passcode. Turn on a screen lock in your phone’s settings, then try again.', ja: 'アプリのロックは、スマホの顔認証・指紋認証・パスコードで解除します。スマホの設定で画面ロックをオンにしてから、もう一度お試しください。' },
+  '앱 잠금을 껐어요': { en: 'App Lock is off', ja: 'アプリのロックをオフにしました' },
+  '휴대폰 화면 잠금이 꺼져 있어서 앱 잠금을 쓸 수 없어요. 화면 잠금을 켠 뒤 설정에서 다시 켜 주세요.': { en: 'Your phone’s screen lock is off, so App Lock can’t be used. Turn on a screen lock, then turn App Lock back on in Settings.', ja: 'スマホの画面ロックがオフなので、アプリのロックを使えません。画面ロックをオンにしてから、設定でもう一度オンにしてください。' },
+  '새 사진 알림': { en: 'New photo notifications', ja: '新しい写真の通知' },
+  '다른 구성원이 사진을 담으면 모아서 알려 드려요. 댓글 알림은 이 설정과 관계없이 받아요.': { en: 'When other members add photos, you’ll get one notification for them together. Comment notifications come regardless of this setting.', ja: 'ほかのメンバーが写真を追加すると、まとめてお知らせします。コメントの通知はこの設定に関係なく届きます。' },
+  '알림 설정을 바꾸지 못했어요': { en: 'Couldn’t change the notification setting', ja: '通知の設定を変更できませんでした' },
 };
 
 export function localizeText(language: AppLanguage, value: string) {
@@ -633,10 +674,10 @@ export function selectionSummary(language: AppLanguage, count: number) {
   if (language === 'ja') return `${photoCount(language, count)}を選択中`;
   return `${photoCount(language, count)} 골랐어요`;
 }
-export const ROUTE_TITLES: Record<AppLanguage, Record<'day' | 'map' | 'cleanup' | 'cloud' | 'notifications' | 'licenses' | 'newAlbum' | 'import' | 'join' | 'manageAlbum' | 'plans' | 'signIn' | 'blocked', string>> = {
-  ko: { day: '지난 사진', map: '앨범 지도', cleanup: '사진 정리', cloud: '안전 보관', notifications: '알림', licenses: '오픈소스 라이선스', newAlbum: '새 안전 앨범', import: '기기 기록 백업하기', join: '공유 앨범 참여', manageAlbum: '앨범 관리', plans: '이용 등급 안내', signIn: '로그인', blocked: '차단한 사람' },
-  en: { day: 'Past Photos', map: 'Album Map', cleanup: 'Clean Up Photos', cloud: 'Secure Storage', notifications: 'Notifications', licenses: 'Open-source Licenses', newAlbum: 'New Secure Album', import: 'Back Up Device Memories', join: 'Join Shared Album', manageAlbum: 'Manage Album', plans: 'Plans', signIn: 'Sign In', blocked: 'Blocked People' },
-  ja: { day: '過去の写真', map: 'アルバムマップ', cleanup: '写真を整理', cloud: '安全保管', notifications: '通知', licenses: 'オープンソースライセンス', newAlbum: '新しいセキュアアルバム', import: 'デバイスの思い出をバックアップ', join: '共有アルバムに参加', manageAlbum: 'アルバムを管理', plans: 'プランのご案内', signIn: 'ログイン', blocked: 'ブロックした人' },
+export const ROUTE_TITLES: Record<AppLanguage, Record<'day' | 'map' | 'cleanup' | 'cloud' | 'notifications' | 'licenses' | 'newAlbum' | 'import' | 'join' | 'manageAlbum' | 'plans' | 'signIn' | 'blocked' | 'search', string>> = {
+  ko: { day: '지난 사진', map: '앨범 지도', cleanup: '사진 정리', cloud: '안전 보관', notifications: '알림', licenses: '오픈소스 라이선스', newAlbum: '새 안전 앨범', import: '기기 기록 백업하기', join: '공유 앨범 참여', manageAlbum: '앨범 관리', plans: '이용 등급 안내', signIn: '로그인', blocked: '차단한 사람', search: '기록 찾기' },
+  en: { day: 'Past Photos', map: 'Album Map', cleanup: 'Clean Up Photos', cloud: 'Secure Storage', notifications: 'Notifications', licenses: 'Open-source Licenses', newAlbum: 'New Secure Album', import: 'Back Up Device Memories', join: 'Join Shared Album', manageAlbum: 'Manage Album', plans: 'Plans', signIn: 'Sign In', blocked: 'Blocked People', search: 'Search Memories' },
+  ja: { day: '過去の写真', map: 'アルバムマップ', cleanup: '写真を整理', cloud: '安全保管', notifications: '通知', licenses: 'オープンソースライセンス', newAlbum: '新しいセキュアアルバム', import: 'デバイスの思い出をバックアップ', join: '共有アルバムに参加', manageAlbum: 'アルバムを管理', plans: 'プランのご案内', signIn: 'ログイン', blocked: 'ブロックした人', search: '思い出を探す' },
 };
 type I18n = { language: AppLanguage; t: (key: TranslationKey) => string; setLanguage: (language: AppLanguage) => Promise<void> };
 const I18nContext = createContext<I18n | null>(null);

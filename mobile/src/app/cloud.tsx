@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 
+import { linkWithAlerts, needsGoogleLink } from '@/components/sign-in-methods';
 import { Button } from '@/components/button';
 import { SignInButtons } from '@/components/sign-in-buttons';
 import { ThemedText } from '@/components/themed-text';
@@ -23,7 +24,7 @@ import {
   restorePurchases,
 } from '@/lib/cloud/purchases';
 import { useCloudSession } from '@/lib/cloud/session';
-import { showAlert, useTranslation } from '@/lib/i18n';
+import { localizeText, showAlert, useTranslation } from '@/lib/i18n';
 import { openLegalDocument } from '@/lib/legal';
 import { describeSignInError, SignInCancelled, signInWithApple, signInWithGoogle } from '@/lib/cloud/sign-in';
 import { formatSize } from '@/lib/storage';
@@ -124,10 +125,21 @@ export default function CloudScreen() {
     } else if (upgrading) {
       showAlert('구매를 확인하는 중이에요', '잠시 후 설정 화면에서 용량이 바뀌어요.');
     } else if (refreshed.subscription.can_upload) {
-      showAlert(
-        grace ? '다시 구독해 주셔서 고마워요' : '안전 보관을 시작했어요',
-        grace ? '백업한 기록이 그대로 이어져요.' : '안전 앨범에 담은 사진을 보관해요.',
-      );
+      const title = grace ? '다시 구독해 주셔서 고마워요' : '안전 보관을 시작했어요';
+      const message = grace ? '백업한 기록이 그대로 이어져요.' : '안전 앨범에 담은 사진을 보관해요.';
+      if (needsGoogleLink(refreshed)) {
+        // Apple 로그인은 iPhone에만 있다. 사진을 맡긴 지금 Google을 더해 두면 Android로 바꿔도 이어진다.
+        showAlert(
+          title,
+          `${localizeText(language, message)}\n\n${localizeText(language, 'Android 휴대폰으로 바꿔도 이 사진을 보려면 Google 로그인도 연결해 두세요. 설정 > 계정에서도 할 수 있어요.')}`,
+          [
+            { text: '나중에', style: 'cancel' },
+            { text: 'Google 연결하기', onPress: () => void linkWithAlerts('google') },
+          ],
+        );
+      } else {
+        showAlert(title, message);
+      }
       closeScreen();
     } else {
       // webhook이 늦게 오면 서버가 아직 모를 수 있다. 다음 동기화 때 다시 확인한다.

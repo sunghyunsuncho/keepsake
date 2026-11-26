@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from app.api.auth import sign_in_methods
 from app.api.deps import CurrentUser, DbSession
 from app.cloud import (
     UserGone,
@@ -56,6 +57,8 @@ class AccountResponse(BaseModel):
     # 사진 사용량과 별개다. 무료 기록 백업 계정도 이미 기록이 있음을 기기가 알아야 Local 기록을
     # 자동으로 섞어 올리지 않는다.
     has_records: bool
+    # 이 계정에 로그인할 수 있는 방법 (설정 > 계정 > 로그인 방법)
+    sign_in_methods: list[Literal["apple", "google"]]
 
 
 class DeviceRequest(BaseModel):
@@ -101,6 +104,7 @@ def account_response(db: DbSession, user: User) -> AccountResponse:
             max_bytes=max_bytes(db, user.id),
         ),
         has_records=has_records,
+        sign_in_methods=sign_in_methods(db, user.id),
     )
 
 

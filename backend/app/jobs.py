@@ -1,4 +1,4 @@
-"""주기 작업: 유예 알림, 만료·삭제 데이터 정리, 미완료 업로드 정리.
+"""주기 작업: 유예 알림, 공유 앨범 새 사진 알림, 만료·삭제 데이터 정리, 미완료 업로드 정리.
 
 플랫폼 cron에서 `python -m app.jobs`로 실행한다 (1시간마다 권장). 여러 번 실행해도 안전하다.
 """
@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 import httpx
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, tuple_
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -39,6 +39,7 @@ from app.models.cloud import (
     StorageCleanup,
     Usage,
     User,
+    UserBlock,
     UserEvent,
 )
 from app.monitoring import init_sentry
@@ -69,6 +70,11 @@ REPORT_RETENTION = timedelta(days=365)
 # 활동 기록 보관 기간 (개인정보처리방침 §3)
 USER_EVENT_RETENTION = timedelta(days=180)
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
+# 서버 알림을 받을 Android 알림 채널. 앱이 푸시 토큰을 알릴 때 만든다
+# (mobile/src/lib/cloud/push.ts).
+# 지정하지 않으면 FCM 기본 채널('기타')로 들어가 휴대폰 알림 설정에서 따로 끄고 켤 수 없다.
+# iOS는 이 값을 쓰지 않는다. 채널이 없는 기기(앱이 아직 만들지 않음)는 기본 채널로 받는다.
+ANDROID_CHANNEL_ID = "cloud"
 
 # 유예 알림 단계 (docs/PLAN.md §2.4): 만료 즉시, 삭제 7일 전, 삭제 1일 전.
 # (단계, 삭제까지 남은 기간이 이 값 이하일 때 보냄)
@@ -134,6 +140,7 @@ class Notifier(Protocol):
         title: str,
         body: str,
         *,
+        url: str = ...,
         translations: Mapping[str, tuple[str, str]] | None = None,
     ) -> None: ...
 
@@ -170,7 +177,13 @@ def send_push(
     for device_token, language in devices:
         text_title, text_body = (translations or {}).get(language, (title, body))
         messages.append(
-            {"to": device_token, "title": text_title, "body": text_body, "data": {"url": url}}
+            {
+                "to": device_token,
+                "title": text_title,
+                "body": text_body,
+                "data": {"url": url},
+                "channelId": ANDROID_CHANNEL_ID,
+            }
         )
     try:
         response = httpx.post(EXPO_PUSH_URL, json=messages, headers=headers, timeout=15)
@@ -576,6 +589,172 @@ def expire_unfunded_albums(db: Session, now: datetime, notify: Notifier = send_p
                 db.rollback()
 
 
+# 새 사진 알림 (공유 앨범). 제목은 앨범 이름이고, 이름은 사용자가 쓴 값이라 번역하지 않는다.
+# 한 사람이 담았으면 single, 여러 사람이면 several({others}: 나머지 사람 수).
+NEW_ITEMS_MESSAGES: dict[str, Mapping[str, str]] = {
+    "single": {
+        "ko": "{name}님이 새 사진 {count}장을 담았어요",
+        "en": "{name} added {photos}",
+        "ja": "{name}さんが新しい写真を{count}枚追加しました",
+    },
+    "several": {
+        "ko": "{name}님 외 {others}명이 새 사진 {count}장을 담았어요",
+        "en": "{name} and {others_text} added {photos}",
+        "ja": "{name}さんほか{others}人が新しい写真を{count}枚追加しました",
+    },
+}
+# 담은 뒤 이만큼 지나도 사진 파일이 올라오지 않으면(담은 사람의 기기가 오래 꺼져 있음) 기다리지 않고
+# 건너뛴다. 그 뒤 사진의 알림이 이 한 장 때문에 계속 밀리지 않게.
+NEW_ITEMS_WAIT = timedelta(days=1)
+# 구성원이 볼 수 있는 작은 사진. 이것이 올라와야 알린다 (알림을 눌렀는데 빈 칸만 보이지 않게).
+VISIBLE_VARIANTS = ("thumb", "display")
+
+
+def _new_items_body(language: str, names: list[str], count: int) -> str:
+    others = len(names) - 1
+    photos = "1 new photo" if count == 1 else f"{count} new photos"
+    others_text = "1 other" if others == 1 else f"{others} others"
+    key = "single" if others == 0 else "several"
+    return NEW_ITEMS_MESSAGES[key][language].format(
+        name=names[0], count=count, others=others, photos=photos, others_text=others_text
+    )
+
+
+def notify_new_shared_items(db: Session, now: datetime, notify: Notifier = send_push) -> None:
+    """공유 앨범에 다른 구성원이 새 사진을 담으면 구성원에게 알린다 (앨범마다 끌 수 있다).
+
+    한 장마다 보내지 않고, 실행 사이에 담긴 사진을 앨범마다 한 번으로 묶는다. 사진 파일이 올라온
+    항목만 센다: 담는 것과 파일을 올리는 것이 따로라서(담은 사람의 기기가 다음 동기화에서 올린다),
+    파일이 아직 없는 항목에서 멈추고 다음 실행에서 이어 본다. 다만 하루가 지나도 올라오지 않은
+    항목은 세지 않고 지나간다. 나에게 보이지 않는 사진(내가 차단한 사람)과 내가 담은 사진은
+    세지 않는다.
+    """
+    rows = db.execute(
+        select(SharedAlbumMember.album_id, func.min(SharedAlbumMember.notified_item_seq))
+        .join(SharedAlbum, SharedAlbum.id == SharedAlbumMember.album_id)
+        .where(
+            SharedAlbumMember.notify_new_items.is_(True),
+            SharedAlbum.item_seq > SharedAlbumMember.notified_item_seq,
+        )
+        .group_by(SharedAlbumMember.album_id)
+    ).all()
+    for album_id, since in rows:
+        try:
+            _notify_album_items(db, album_id, since, now, notify)
+        except Exception:
+            log.exception("new photo notification failed for album %s", album_id)
+            db.rollback()
+
+
+def _notify_album_items(
+    db: Session, album_id: str, since: int, now: datetime, notify: Notifier
+) -> None:
+    album = db.get(SharedAlbum, album_id)
+    if album is None:
+        return
+    items = db.execute(
+        select(
+            SharedAlbumItem.seq,
+            SharedAlbumItem.author_id,
+            SharedAlbumItem.moment_id,
+            SharedAlbumItem.added_at,
+        )
+        .where(SharedAlbumItem.album_id == album_id, SharedAlbumItem.seq > since)
+        .order_by(SharedAlbumItem.seq)
+    ).all()
+    if not items:
+        # 뒤의 항목이 모두 빠졌다. 다시 같은 번호를 보지 않게 앨범 번호까지 옮긴다.
+        db.execute(
+            SharedAlbumMember.__table__.update()
+            .where(
+                SharedAlbumMember.album_id == album_id,
+                SharedAlbumMember.notified_item_seq < album.item_seq,
+            )
+            .values(notified_item_seq=album.item_seq)
+        )
+        db.commit()
+        return
+    visible = {
+        (author_id, moment_id)
+        for author_id, moment_id in db.execute(
+            select(CloudObject.user_id, CloudObject.moment_id).where(
+                tuple_(CloudObject.user_id, CloudObject.moment_id).in_(
+                    sorted({(item.author_id, item.moment_id) for item in items})
+                ),
+                CloudObject.variant.in_(VISIBLE_VARIANTS),
+                CloudObject.status == "stored",
+            )
+        ).all()
+    }
+    # 파일이 아직 없는 첫 항목 앞까지만 본다 (하루가 지난 항목은 건너뛴다).
+    settled: list[tuple[int, str, bool]] = []
+    for item in items:
+        ready = (item.author_id, item.moment_id) in visible
+        if not ready and _aware(item.added_at) > now - NEW_ITEMS_WAIT:
+            break
+        settled.append((item.seq, item.author_id, ready))
+    if not settled:
+        return
+    last_seq = settled[-1][0]
+    members = db.scalars(
+        select(SharedAlbumMember).where(
+            SharedAlbumMember.album_id == album_id,
+            SharedAlbumMember.notify_new_items.is_(True),
+            SharedAlbumMember.notified_item_seq < last_seq,
+        )
+    ).all()
+    names = dict(
+        db.execute(
+            select(SharedAlbumMember.user_id, SharedAlbumMember.display_name).where(
+                SharedAlbumMember.album_id == album_id
+            )
+        ).all()
+    )
+    title = album.title
+    for member in members:
+        blocked = set(
+            db.scalars(select(UserBlock.blocked_id).where(UserBlock.blocker_id == member.user_id))
+        )
+        counts: dict[str, int] = {}
+        for seq, author_id, ready in settled:
+            if seq <= member.notified_item_seq or not ready:
+                continue
+            # 나간 사람이 남긴 사진은 이름을 붙일 수 없어 세지 않는다 (나간 뒤 새로 담을 수도 없다).
+            if author_id == member.user_id or author_id in blocked or author_id not in names:
+                continue
+            counts[author_id] = counts.get(author_id, 0) + 1
+        member_id = member.user_id
+        member.notified_item_seq = last_seq
+        db.commit()
+        if not counts:
+            continue
+        # 가장 많이 담은 사람을 이름으로 부른다.
+        authors = sorted(counts, key=lambda author: -counts[author])
+        author_names = [names[author] for author in authors]
+        total = sum(counts.values())
+        texts = {
+            language: (title, _new_items_body(language, author_names, total))
+            for language in ("ko", "en", "ja")
+        }
+        try:
+            notify(
+                db,
+                member_id,
+                *texts["ko"],
+                url=f"/shared-albums/{album_id}",
+                translations=texts,
+            )
+            db.commit()  # 앱을 지운 기기의 토큰 정리
+        except PushFailed:
+            # 이미 살펴본 것으로 저장했다. 알림 하나를 놓치더라도 같은 사진을 두 번 알리지 않는다.
+            log.warning("new photo notification failed for %s", member_id, exc_info=True)
+            db.rollback()
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
 def reconcile_shared_usage(db: Session) -> None:
     """저장해 둔 공유 앨범 사용량을 모두 다시 센다. 바뀐 만큼 고치는 값이 어긋나도 하루 안에
     맞춘다."""
@@ -629,6 +808,7 @@ def run(db: Session, now: datetime | None = None, notify: Notifier = send_push) 
         lambda: expire_grace(db, now),
         lambda: clean_objects(db, now),
         lambda: expire_unfunded_albums(db, now, notify),
+        lambda: notify_new_shared_items(db, now, notify),
         # 하루 한 번 (새벽 4시 실행에서)
         lambda: reconcile_shared_usage(db) if now.hour == 4 else None,
         lambda: sweep_storage_cleanups(db, now),

@@ -201,6 +201,9 @@ class MemberOut(BaseModel):
     is_me: bool
     # 내가 차단한 사람 (그 사람이 담은 사진은 나에게 보이지 않는다)
     blocked: bool
+    # 다른 구성원이 새 사진을 담으면 알림을 받는지. 내 행에만 값이 있다
+    # (다른 사람의 설정은 보이지 않는다).
+    notify_new_items: bool | None = None
 
 
 class ContributorOut(BaseModel):
@@ -346,6 +349,8 @@ class UpdateMemberRequest(BaseModel):
     display_name: DisplayName | None = None
     # 내 할당만 바꾼다
     allocated_bytes: Allocation | None = None
+    # 내 새 사진 알림만 바꾼다
+    notify_new_items: bool | None = None
 
     @field_validator("display_name")
     @classmethod
@@ -595,6 +600,7 @@ def _detail(db: Session, album_id: str, user_id: str) -> SharedAlbumDetail:
             joined_at=member.joined_at,
             is_me=member.user_id == user_id,
             blocked=member.user_id in blocked,
+            notify_new_items=member.notify_new_items if member.user_id == user_id else None,
         )
         for member in members
     ]
@@ -881,6 +887,8 @@ def join_album(payload: JoinRequest, user: CurrentUser, db: DbSession) -> Shared
                 role="member",
                 display_name=payload.display_name.strip(),
                 allocated_bytes=payload.allocated_bytes,
+                # 참여하기 전에 담긴 사진은 새 사진으로 알리지 않는다.
+                notified_item_seq=album.item_seq,
             )
         )
         album.updated_at = datetime.now(UTC)
@@ -1025,12 +1033,19 @@ def update_member(
     target = db.get(SharedAlbumMember, (album_id, member_id))
     if target is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "member not found")
-    if (payload.display_name is not None or payload.allocated_bytes is not None) and (
-        member_id != user.id
-    ):
+    if (
+        payload.display_name is not None
+        or payload.allocated_bytes is not None
+        or payload.notify_new_items is not None
+    ) and member_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "you can only change your own settings")
     if payload.display_name is not None:
         target.display_name = payload.display_name.strip()
+    if payload.notify_new_items is not None and payload.notify_new_items != target.notify_new_items:
+        target.notify_new_items = payload.notify_new_items
+        # 다시 켜면 그동안 담긴 사진을 한꺼번에 알리지 않고 지금부터 알린다.
+        if payload.notify_new_items:
+            target.notified_item_seq = album.item_seq
     if payload.allocated_bytes is not None and payload.allocated_bytes != target.allocated_bytes:
         smaller = payload.allocated_bytes < target.allocated_bytes
         target.allocated_bytes = payload.allocated_bytes

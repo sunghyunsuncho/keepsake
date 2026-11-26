@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "22187718325",
+    "project_id": "keepsake-32e5a",
+    "storage_bucket": "keepsake-32e5a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:22187718325:android:956525e0a7448d8621b0fc",
+        "android_client_info": {
+          "package_name": "com.atelierlabs.keepsake"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAN9r42UMk4LVsL-lw4hGOYu1dvXxj0EOs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

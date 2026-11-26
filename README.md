@@ -127,6 +127,6 @@ cd backend && uv run python -m app.jobs  # 주기 작업 한 번 실행
 2. **RevenueCat**: 두 스토어 앱·네 상품, entitlement `cloud`, current offering을 연결한다. webhook URL은 `https://<API>/billing/revenuecat`, Authorization 헤더는 `Bearer <REVENUECAT_WEBHOOK_SECRET>`이다. 콘솔 작업 순서와 상품 ID는 [결제 연결 안내](docs/store/billing-setup.md)를 기준으로 한다.
 3. **로그인**: Apple 개발자 계정에서 App ID에 Sign in with Apple 켜기. Google Cloud Console에서 OAuth 클라이언트 3개(웹, iOS 번들 ID, Android 패키지+SHA-1 — 로컬·EAS·Play 앱 서명 키 각각).
 4. **환경 변수**: `backend/.env.example`, `mobile/.env.example`의 Cloud 항목. 모바일 값은 EAS 환경 변수로도 넣는다.
-5. **푸시 알림**: `eas init`으로 projectId 연결, `eas credentials`로 APNs 키, Android는 FCM V1 서비스 계정 키 업로드.
+5. **푸시 알림**: `eas init`으로 projectId 연결, `eas credentials`로 APNs 키. Android는 Firebase 콘솔에서 받은 `google-services.json`을 `mobile/`에 두고 커밋하고(없으면 Android가 푸시 토큰을 받지 못한다. `app.config.ts`가 있을 때만 연결하고, production 빌드는 없으면 실패한다), FCM V1 서비스 계정 키를 `eas credentials`로 올린다.
 6. **배포 (Railway)**: Root Directory `backend`로 `backend/Dockerfile`을 빌드한다. API 서비스는 Pre-deploy `alembic upgrade head`, 헬스 체크 `/health/ready`. Jobs 서비스는 Start `python -m app.jobs`, Cron `0 * * * *`. `DATABASE_URL`은 `postgresql://`도 받으며 psycopg 드라이버로 바꿔 쓴다.
 7. **Sentry**: 서버 `SENTRY_DSN`, 앱 `EXPO_PUBLIC_SENTRY_DSN`, EAS `preview`·`production` 환경의 시크릿 `SENTRY_AUTH_TOKEN`(소스맵 업로드. 없으면 Release 빌드가 실패한다).

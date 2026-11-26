@@ -932,3 +932,81 @@ def test_account_deletion_tells_admins_how_many_photos_left(client, monkeypatch)
         "A member who added photos to “우리 가족” deleted their account, "
         "so the 2 photos they added were removed."
     ]
+
+
+def test_members_hear_about_new_photos_once_the_files_are_up(client, db):
+    owner_id, owner = subscriber(client)
+    created = new_album(client, owner)
+    album_id = created["id"]
+    member_id, member = sign_in(client)
+    invite_and_join(client, owner, album_id, member, "지민")
+    sent: list[tuple[str, str, str]] = []
+
+    def notify(_db, target, title, body, *, url, **_k):
+        # 다른 테스트가 남긴 앨범도 같은 작업에서 알림을 받는다. 이 앨범 것만 본다.
+        if url == f"/shared-albums/{album_id}":
+            sent.append((target, body, url))
+
+    def run(now: datetime | None = None):
+        jobs.notify_new_shared_items(db, now or datetime.now(UTC), notify)
+
+    first, second = push_moment(client, member), push_moment(client, member)
+    assert add(client, member, album_id, first, second).status_code == 200
+    store(client, member, first, "thumb", b"1")
+    # 두 번째 사진 파일이 아직 없으면 그 앞까지만 알린다.
+    run()
+    assert sent == [(owner_id, "지민님이 새 사진 1장을 담았어요", f"/shared-albums/{album_id}")]
+    store(client, member, second, "thumb", b"2")
+    run()
+    run()
+    assert [body for _, body, _ in sent[1:]] == ["지민님이 새 사진 1장을 담았어요"]
+
+    # 내가 담은 사진은 나에게 알리지 않고, 나중에 참여한 사람은 예전 사진을 알림으로 받지 않는다.
+    late_id, late = sign_in(client)
+    invite_and_join(client, owner, album_id, late, "할머니")
+    sent.clear()
+    mine = push_moment(client, owner)
+    add(client, owner, album_id, mine)
+    store(client, owner, mine, "thumb", b"3")
+    run()
+    assert sorted(target for target, _, _ in sent) == sorted([member_id, late_id])
+    assert all(body == "엄마님이 새 사진 1장을 담았어요" for _, body, _ in sent)
+
+    # 여러 사람이 담으면 한 번으로 묶고, 하루가 지나도 파일이 없는 사진은 건너뛴다.
+    sent.clear()
+    stuck = push_moment(client, member)
+    add(client, member, album_id, stuck)
+    a, b = push_moment(client, member), push_moment(client, owner)
+    add(client, member, album_id, a)
+    add(client, owner, album_id, b)
+    store(client, member, a, "thumb", b"4")
+    store(client, owner, b, "thumb", b"5")
+    run()
+    assert sent == []
+    run(datetime.now(UTC) + jobs.NEW_ITEMS_WAIT + timedelta(minutes=1))
+    bodies = {target: body for target, body, _ in sent}
+    assert bodies[late_id] == "지민님 외 1명이 새 사진 2장을 담았어요"
+    assert bodies[owner_id] == "지민님이 새 사진 1장을 담았어요"
+    assert bodies[member_id] == "엄마님이 새 사진 1장을 담았어요"
+
+    # 앨범마다 끌 수 있고, 다른 사람의 설정은 보이지 않는다.
+    off = client.patch(
+        f"/shared-albums/{album_id}/members/{late_id}",
+        headers=late,
+        json={"notify_new_items": False},
+    )
+    assert off.status_code == 200
+    rows = {m["user_id"]: m["notify_new_items"] for m in off.json()["members"]}
+    assert rows == {owner_id: None, member_id: None, late_id: False}
+    other = client.patch(
+        f"/shared-albums/{album_id}/members/{owner_id}",
+        headers=late,
+        json={"notify_new_items": False},
+    )
+    assert other.status_code == 403
+    sent.clear()
+    c = push_moment(client, member)
+    add(client, member, album_id, c)
+    store(client, member, c, "thumb", b"6")
+    run()
+    assert [target for target, _, _ in sent] == [owner_id]

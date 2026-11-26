@@ -225,6 +225,13 @@ export async function afterSignIn(userId: string) {
   return account;
 }
 
+/** 계정 상태를 다시 받는다 (로그인 방법을 더하거나 뺀 뒤). */
+export async function reloadAccount() {
+  const account = unwrap(await cloudApi.GET('/account'));
+  update({ account });
+  return account;
+}
+
 /** 구매·구매 복원 직후: webhook을 기다리지 않고 서버가 RevenueCat을 직접 확인하게 한다. */
 export async function refreshSubscription(db: SQLiteDatabase) {
   const account = unwrap(await cloudApi.POST('/account/refresh-subscription'));

@@ -4,6 +4,7 @@ from uuid import uuid4
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -223,6 +225,12 @@ class SharedAlbumMember(Base):
     # 구독이 끝나면(유예가 지나면) 앨범 용량에 세지 않는다.
     allocated_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # 다른 구성원이 새 사진을 담으면 알릴지. 앨범마다 내가 끈다.
+    notify_new_items: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # 새 사진 알림을 어디까지 살펴봤는지 (shared_albums.item_seq). 주기 작업이 이 뒤 항목만
+    # 모아 알린다 (app/jobs.py notify_new_shared_items). 참여할 때 앨범의 지금 번호로 두어
+    # 예전 사진은 알리지 않는다.
+    notified_item_seq: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
 
 
 class SharedAlbumInvite(Base):

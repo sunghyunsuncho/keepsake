@@ -37,7 +37,9 @@ export function describeSignInError(e: unknown) {
   return '잠시 후 다시 시도해 주세요.';
 }
 
-export async function signInWithApple() {
+type Credential = { provider: 'apple' | 'google'; identityToken: string; email: string | null };
+
+async function appleCredential(): Promise<Credential> {
   let credential: AppleAuthentication.AppleAuthenticationCredential;
   try {
     credential = await AppleAuthentication.signInAsync({
@@ -48,10 +50,10 @@ export async function signInWithApple() {
     throw e;
   }
   if (!credential.identityToken) throw new Error('Apple 로그인 정보를 받지 못했어요');
-  return exchange('apple', credential.identityToken, credential.email);
+  return { provider: 'apple', identityToken: credential.identityToken, email: credential.email };
 }
 
-export async function signInWithGoogle() {
+async function googleCredential(): Promise<Credential> {
   // ID 토큰의 aud가 웹 클라이언트 ID가 되도록 webClientId를 준다 (서버의 GOOGLE_CLIENT_ID와 맞춘다).
   GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID, iosClientId: GOOGLE_IOS_CLIENT_ID });
   await GoogleSignin.hasPlayServices();
@@ -64,10 +66,18 @@ export async function signInWithGoogle() {
   }
   if (!isSuccessResponse(response)) throw new SignInCancelled();
   if (!response.data.idToken) throw new Error('Google 로그인 정보를 받지 못했어요');
-  return exchange('google', response.data.idToken, response.data.user.email);
+  return { provider: 'google', identityToken: response.data.idToken, email: response.data.user.email };
 }
 
-async function exchange(provider: 'apple' | 'google', identityToken: string, email: string | null) {
+export async function signInWithApple() {
+  return exchange(await appleCredential());
+}
+
+export async function signInWithGoogle() {
+  return exchange(await googleCredential());
+}
+
+async function exchange({ provider, identityToken, email }: Credential) {
   const session = unwrap(
     await cloudApi.POST('/auth/sign-in', {
       body: { provider, identity_token: identityToken, email },
@@ -75,6 +85,37 @@ async function exchange(provider: 'apple' | 'google', identityToken: string, ema
   );
   await saveSession({ accessToken: session.access_token, userId: session.user_id });
   return session.user_id;
+}
+
+export type SignInProvider = Credential['provider'];
+
+/** 다른 Keepsake 계정에 이미 쓰이는 Apple/Google 계정. 그 계정에 기록이 있어 옮기지 않았다. */
+export class LinkConflict extends Error {}
+
+/**
+ * 지금 계정에 로그인 방법을 더한다 (Apple로 쓰던 계정에 Google을 더하면 Android에서도 같은 계정).
+ * Apple/Google 로그인 창으로 그 계정을 확인받고, 서버가 이 계정에 잇는다. 세션은 그대로다.
+ */
+export async function linkSignInMethod(provider: SignInProvider) {
+  const credential = provider === 'apple' ? await appleCredential() : await googleCredential();
+  // 연결만 하려고 받은 Google 로그인은 남겨 두지 않는다 (다음 Google 로그인 때 계정을 다시 고르게).
+  if (provider === 'google') await GoogleSignin.signOut().catch(() => {});
+  try {
+    return unwrap(
+      await cloudApi.POST('/auth/link', {
+        body: { provider, identity_token: credential.identityToken },
+      }),
+    ).providers;
+  } catch (e) {
+    if (e instanceof CloudError && e.status === 409) throw new LinkConflict();
+    throw e;
+  }
+}
+
+export async function unlinkSignInMethod(provider: SignInProvider) {
+  return unwrap(
+    await cloudApi.DELETE('/auth/link/{provider}', { params: { path: { provider } } }),
+  ).providers;
 }
 
 export async function signOutProviders() {

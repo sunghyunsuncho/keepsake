@@ -90,6 +90,105 @@
         }
       }
     },
+    "/auth/link": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Link",
+        "description": "지금 계정에 로그인 방법을 더한다. Apple로 쓰던 계정에 Google을 더해 두면 Android에서도 같은\n계정에 들어온다.\n\n그 Apple/Google 계정이 이미 다른 Keepsake 계정에 쓰이고 있으면, 그 계정이 비어 있을 때만\n지우고 옮긴다 (예: Android에서 Google로 먼저 들어가 봤다). 기록이 있으면 409로 거절한다.\n이메일이 같다고 자동으로 잇지 않는다 (Apple 이메일 가리기, 남의 계정이 붙는 위험).",
+        "operationId": "auth_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInMethods"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/link/{provider}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Unlink",
+        "description": "로그인 방법을 뺀다. 마지막 하나는 뺄 수 없다 (그 계정에 다시 들어올 방법이 없어진다).",
+        "operationId": "auth_unlink",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "apple",
+                "google"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInMethods"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/account": {
       "get": {
         "tags": [
@@ -2239,6 +2338,17 @@
           "has_records": {
             "type": "boolean",
             "title": "Has Records"
+          },
+          "sign_in_methods": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "apple",
+                "google"
+              ]
+            },
+            "type": "array",
+            "title": "Sign In Methods"
           }
         },
         "type": "object",
@@ -2248,7 +2358,8 @@
           "email",
           "subscription",
           "usage",
-          "has_records"
+          "has_records",
+          "sign_in_methods"
         ],
         "title": "AccountResponse"
       },
@@ -2778,7 +2889,9 @@
               "album_created",
               "photos_cleaned",
               "local_imported",
-              "subscribed"
+              "subscribed",
+              "moments_searched",
+              "moment_shared"
             ],
             "title": "Event Type"
           },
@@ -3103,6 +3216,29 @@
         "title": "LeavePreview",
         "description": "구성원이 빠지면 그 사람의 할당만큼 용량이 준다. 사진을 남길지 고르기 전에 보여준다."
       },
+      "LinkRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "apple",
+              "google"
+            ],
+            "title": "Provider"
+          },
+          "identity_token": {
+            "type": "string",
+            "maxLength": 8192,
+            "title": "Identity Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "identity_token"
+        ],
+        "title": "LinkRequest"
+      },
       "MemberOut": {
         "properties": {
           "user_id": {
@@ -3145,6 +3281,17 @@
           "blocked": {
             "type": "boolean",
             "title": "Blocked"
+          },
+          "notify_new_items": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify New Items"
           }
         },
         "type": "object",
@@ -3985,6 +4132,26 @@
         ],
         "title": "SharedItemsPage"
       },
+      "SignInMethods": {
+        "properties": {
+          "providers": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "apple",
+                "google"
+              ]
+            },
+            "type": "array",
+            "title": "Providers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers"
+        ],
+        "title": "SignInMethods"
+      },
       "SignInRequest": {
         "properties": {
           "provider": {
@@ -4272,6 +4439,17 @@
               }
             ],
             "title": "Allocated Bytes"
+          },
+          "notify_new_items": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify New Items"
           }
         },
         "type": "object",

@@ -16,6 +16,9 @@ from app.models.cloud import UserEvent
 # 서버가 남기는 이벤트
 ServerEvent = Literal[
     "signed_in",
+    # 계정에 로그인 방법을 더했다·뺐다 (properties.provider)
+    "sign_in_linked",
+    "sign_in_unlinked",
     "shared_album_created",
     "shared_album_joined",
     "shared_album_left",
@@ -47,6 +50,11 @@ ClientEvent = Literal[
     "local_imported",
     # 구독을 결제했다 (properties.plan)
     "subscribed",
+    # 기록을 찾았다 (properties.results: 결과 수. 검색어는 보내지 않는다)
+    "moments_searched",
+    # 사진을 다른 앱으로 보냈다
+    # (properties.media: 'photo' | 'video', properties.source: 'device' | 'cloud')
+    "moment_shared",
 ]
 
 

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { BellIcon } from 'phosphor-react-native';
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 
 import { showActionSheet } from '@/components/action-sheet';
@@ -8,6 +9,7 @@ import { AllocationPicker } from '@/components/allocation-picker';
 import { Button } from '@/components/button';
 import { PhotoQualityPicker } from '@/components/photo-quality';
 import { RelationPicker } from '@/components/relation-picker';
+import { SettingsCard, SettingsSwitchRow } from '@/components/settings-list';
 import { chooseReportReason, confirmBlock, unblock } from '@/components/report-block';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -16,6 +18,7 @@ import { ALBUM_TITLE_MAX, type PhotoQuality } from '@/db/albums';
 import { useDbQuery } from '@/db/changes';
 import { useTheme } from '@/hooks/use-theme';
 import { useCloudState } from '@/lib/cloud/engine';
+import { registerPushToken } from '@/lib/cloud/push';
 import { CloudError } from '@/lib/cloud/session';
 import {
   createInvite,
@@ -75,6 +78,7 @@ export default function SharedAlbumMembersScreen() {
         {admin && <InviteSection album={album} />}
         <MembersSection album={album} />
         <MyNameSection album={album} />
+        <MyNotificationSection album={album} />
         <MyAllocationSection album={album} />
         {admin && <AlbumSettingsSection album={album} />}
         <LeaveSection album={album} />
@@ -445,6 +449,37 @@ function MyNameSection({ album }: { album: SharedAlbumDetail }) {
         />
         {changed && <Button label="저장" loading={saving} onPress={save} />}
       </View>
+    </Section>
+  );
+}
+
+/** 다른 구성원이 새 사진을 담으면 알림을 받을지. 앨범마다 끈다. 서버가 한 시간에 한 번 모아서 보낸다. */
+function MyNotificationSection({ album }: { album: SharedAlbumDetail }) {
+  const me = album.members.find((member) => member.is_me);
+  const saved = me?.notify_new_items ?? true;
+  // 누르자마자 바뀌어 보이게 한다. 실패하면 서버 값으로 돌아간다.
+  const [value, setValue] = useState(saved);
+  useEffect(() => setValue(saved), [saved]);
+  if (!me) return null;
+
+  const change = (next: boolean) => {
+    setValue(next);
+    // 켤 때는 알림 권한도 받는다 (참여할 때 거절했을 수 있다).
+    if (next) void registerPushToken({ ask: true });
+    updateMember(album.id, me.user_id, { notify_new_items: next }).catch((e) => {
+      setValue(saved);
+      failed('알림 설정을 바꾸지 못했어요', e);
+    });
+  };
+
+  return (
+    <Section title="알림">
+      <SettingsCard>
+        <SettingsSwitchRow label="새 사진 알림" icon={BellIcon} value={value} onValueChange={change} />
+      </SettingsCard>
+      <ThemedText type="small" themeColor="textSecondary">
+        다른 구성원이 사진을 담으면 모아서 알려 드려요. 댓글 알림은 이 설정과 관계없이 받아요.
+      </ThemedText>
     </Section>
   );
 }
