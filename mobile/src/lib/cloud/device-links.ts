@@ -17,6 +17,7 @@ import { MEDIA_PERMISSIONS, MEDIA_TYPES } from '@/lib/photos';
 // 복구하지 못해도 잃는 것은 없다. 안전 앨범의 사진은 Cloud에서 받아 보여준다.
 
 const LINK_BATCH = 200;
+const ASSET_INFO_BATCH = 20;
 const DEVICE_KEY = 'keepsake.device.id';
 const SAME_PHOTO_MS = 2000;
 
@@ -105,31 +106,48 @@ export async function restoreDeviceLinks(db: SQLiteDatabase, userId: string) {
         params: { query: { device_id: deviceId, after } },
       }),
     );
-    for (const link of page.links) {
-      const moment = await db.getFirstAsync<{ original_filename: string | null; taken_at: string }>(
-        `SELECT original_filename, taken_at FROM moments
-         WHERE id = ? AND deleted_at IS NULL AND source_asset_id IS NULL`,
-        link.moment_id,
+    // 서버 한 페이지의 연결을 각각 조회하면 복구할 사진 수만큼 SQLite 왕복이 생긴다.
+    // 링크 API의 페이지 크기(500)는 SQLite 변수 한도보다 작으므로 한 번에 읽을 수 있다.
+    const ids = [...new Set(page.links.map((link) => link.moment_id))];
+    const moments = ids.length
+      ? await db.getAllAsync<{ id: string; original_filename: string | null; taken_at: string }>(
+          `SELECT id, original_filename, taken_at FROM moments
+           WHERE id IN (${ids.map(() => '?').join(', ')})
+             AND deleted_at IS NULL AND source_asset_id IS NULL`,
+          ...ids,
+        )
+      : [];
+    const byId = new Map(moments.map((moment) => [moment.id, moment]));
+
+    // 사진 정보는 네이티브 사진첩을 읽으므로 한꺼번에 수백 건을 요청하지 않는다. 작은 묶음으로
+    // 병렬 처리해 복구 시간을 줄이되 기기 I/O와 메모리는 제한한다.
+    const links = page.links.filter((link) => byId.has(link.moment_id));
+    for (let start = 0; start < links.length; start += ASSET_INFO_BATCH) {
+      const batch = links.slice(start, start + ASSET_INFO_BATCH);
+      const assets = await Promise.all(
+        batch.map((link) =>
+          MediaLibrary.getAssetInfoAsync(link.asset_id, { shouldDownloadFromNetwork: false }).catch(() => null),
+        ),
       );
-      if (!moment?.original_filename) continue;
-      const asset = await MediaLibrary.getAssetInfoAsync(link.asset_id, {
-        shouldDownloadFromNetwork: false,
-      }).catch(() => null);
-      if (
-        !asset ||
-        asset.filename !== moment.original_filename ||
-        Math.abs(asset.creationTime - new Date(moment.taken_at).getTime()) > SAME_PHOTO_MS
-      ) {
-        continue;
+      for (const [index, link] of batch.entries()) {
+        const moment = byId.get(link.moment_id);
+        const asset = assets[index];
+        if (!moment?.original_filename || !asset) continue;
+        if (
+          asset.filename !== moment.original_filename ||
+          Math.abs(asset.creationTime - new Date(moment.taken_at).getTime()) > SAME_PHOTO_MS
+        ) {
+          continue;
+        }
+        const result = await db.runAsync(
+          `UPDATE moments SET source_asset_id = ?, source_uri = ?, source_missing = 0, source_link_synced = 1
+           WHERE id = ? AND deleted_at IS NULL AND source_asset_id IS NULL`,
+          asset.id,
+          asset.uri,
+          link.moment_id,
+        );
+        restored += result.changes;
       }
-      await db.runAsync(
-        `UPDATE moments SET source_asset_id = ?, source_uri = ?, source_missing = 0, source_link_synced = 1
-         WHERE id = ?`,
-        asset.id,
-        asset.uri,
-        link.moment_id,
-      );
-      restored++;
     }
     if (!page.has_more || page.links.length === 0) break;
     after = page.links[page.links.length - 1].moment_id;

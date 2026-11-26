@@ -15,6 +15,7 @@ import { MEDIA_TYPES } from '@/lib/photos';
 // 한 번에 이보다 많이 늘면 놓친 사진이 아니라 보관함 전체가 바뀐 것(iCloud 첫 동기화, 권한 범위 변경)으로
 // 보고 기준만 다시 잡는다.
 const MAX_MISSED_AT_ONCE = 200;
+const ASSET_INFO_BATCH = 20;
 
 let running: Promise<void> | null = null;
 
@@ -75,12 +76,18 @@ async function check(db: SQLiteDatabase, limited: boolean) {
 
 /** 놓친 사진을 오래된 것부터. 그 사이 보관함에서 지워진 사진은 뺀다. */
 export async function loadMissedPhotos(ids: string[]) {
-  const assets = await Promise.all(
-    // 썸네일만 그리면 되므로 iCloud에서 원본을 받지 않는다.
-    ids.map((id) =>
-      MediaLibrary.getAssetInfoAsync(id, { shouldDownloadFromNetwork: false }).catch(() => null),
-    ),
-  );
+  const assets: (MediaLibrary.AssetInfo | null)[] = [];
+  // 놓친 사진은 여러 번의 보관함 변경으로 누적될 수 있다. 네이티브 요청을 한꺼번에 만들지 않는다.
+  for (let start = 0; start < ids.length; start += ASSET_INFO_BATCH) {
+    assets.push(
+      ...(await Promise.all(
+        ids.slice(start, start + ASSET_INFO_BATCH).map((id) =>
+          // 썸네일만 그리면 되므로 iCloud에서 원본을 받지 않는다.
+          MediaLibrary.getAssetInfoAsync(id, { shouldDownloadFromNetwork: false }).catch(() => null),
+        ),
+      )),
+    );
+  }
   return assets
     .filter((asset): asset is MediaLibrary.AssetInfo => !!asset)
     .sort((a, b) => a.creationTime - b.creationTime);
