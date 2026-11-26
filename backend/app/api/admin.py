@@ -42,7 +42,8 @@ from app.storage import r2_client
 _PAGE = Path(__file__).resolve().parents[1] / "admin" / "index.html"
 LIST_LIMIT = 200
 
-# default: 결제 상태를 따른다 (가입하면 무료 회원) / 요금제 이름: 결제 없이 그 요금제를 무상 제공한다
+# default: 결제 상태를 따른다 (가입하면 무료 회원).
+# 요금제 이름: 결제 없이 그 요금제를 무상 제공한다.
 Access = Literal["default", "cloud_10gb", "cloud_100gb"]
 
 
