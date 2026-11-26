@@ -8,8 +8,22 @@ import {
   withAndroidColorsNight,
   withAndroidManifest,
   withAndroidStyles,
+  withGradleProperties,
   type ConfigPlugin,
 } from 'expo/config-plugins';
+
+// 템플릿 기본값(-Xmx2048m, Metaspace 512m)으로는 release 빌드의 KSP 단계에서 Gradle 데몬이
+// "OutOfMemoryError: Metaspace"로 죽는다. 데몬을 재사용해 여러 번 빌드하면 특히 잘 터진다.
+// EAS는 이 에러를 "unknown error"로만 보여 준다.
+const GRADLE_JVM_ARGS = '-Xmx4096m -XX:MaxMetaspaceSize=1024m';
+const withGradleMemory: ConfigPlugin = (config) =>
+  withGradleProperties(config, (mod) => {
+    const key = 'org.gradle.jvmargs';
+    const existing = mod.modResults.find((item) => item.type === 'property' && item.key === key);
+    if (existing && existing.type === 'property') existing.value = GRADLE_JVM_ARGS;
+    else mod.modResults.push({ type: 'property', key, value: GRADLE_JVM_ARGS });
+    return mod;
+  });
 
 // Play는 세로 고정(screenOrientation)과 ACCESS_WIFI_STATE(expo-network)를 보고
 // screen.portrait·wifi 하드웨어를 필수로 추론해, 그 기능이 없는 기기에서 설치를 막는다.
@@ -123,11 +137,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     : (config.plugins ?? []).filter(
         (plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) !== '@sentry/react-native/expo',
       );
-  return withAndroidAccentColor(
-    withOptionalHardwareFeatures({
-      ...(config as ExpoConfig),
-      android,
-      plugins: [...plugins, ...googlePlugin, ...adsPlugins],
-    }),
+  return withGradleMemory(
+    withAndroidAccentColor(
+      withOptionalHardwareFeatures({
+        ...(config as ExpoConfig),
+        android,
+        plugins: [...plugins, ...googlePlugin, ...adsPlugins],
+      }),
+    ),
   );
 };
