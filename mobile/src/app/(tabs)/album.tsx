@@ -38,6 +38,7 @@ export default function AlbumsScreen() {
       headerTitle: () => <TabTitle title={t('deviceLibrary')} infoLabel={t('deviceLibrary')} onInfo={() => setGuide(true)} />,
       headerRight: () => (
         <View style={styles.headerButtons}>
+          <HeaderButton icon="search" label="기록 찾기" size={22} onPress={() => router.push('/search')} />
           <HeaderButton
             icon="settings-outline"
             label="기기 사진첩 설정"

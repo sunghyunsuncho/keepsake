@@ -4,13 +4,14 @@ import { useSQLiteContext } from 'expo-sqlite';
 import * as Updates from 'expo-updates';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { CloudArrowUpIcon, FileTextIcon, FlagIcon, GlobeSimpleIcon, ProhibitIcon, ImageSquareIcon, LightbulbIcon, ListChecksIcon, ShieldCheckIcon, SignInIcon, SlidersHorizontalIcon, UserIcon } from 'phosphor-react-native';
+import { CloudArrowUpIcon, FileTextIcon, FlagIcon, GlobeSimpleIcon, LockIcon, ProhibitIcon, ImageSquareIcon, LightbulbIcon, ListChecksIcon, ShieldCheckIcon, SignInIcon, SlidersHorizontalIcon, UserIcon } from 'phosphor-react-native';
 
 import { AdBanner } from '@/components/ad-banner';
 import { AccountRows, CloudLibraryRows, RecordBackupRows } from '@/components/cloud-section';
 import { showActionSheet } from '@/components/action-sheet';
 import { ReminderRows } from '@/components/reminder-section';
-import { SettingsCard, SettingsRow, SettingsSection, shortDateTime } from '@/components/settings-list';
+import { SignInMethodRows } from '@/components/sign-in-methods';
+import { SettingsCard, SettingsRow, SettingsSection, SettingsSwitchRow, shortDateTime } from '@/components/settings-list';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { APP_NAME, COMPANY, CONTACT_EMAIL } from '@/constants/app-info';
@@ -20,6 +21,7 @@ import { libraryStats } from '@/db/moments';
 import { APP_LANGUAGES, getSettings } from '@/db/settings';
 import { useTheme } from '@/hooks/use-theme';
 import { showAdPrivacyOptions, useAds } from '@/lib/ads';
+import { disableAppLock, enableAppLock, useAppLock } from '@/lib/app-lock';
 import { useCloudState } from '@/lib/cloud/engine';
 import { type Account, useCloudSession } from '@/lib/cloud/session';
 import { registerPushToken } from '@/lib/cloud/push';
@@ -44,6 +46,7 @@ export default function SettingsScreen() {
   // 안전 사진첩 설정은 구독 중이거나 구독이 끝난 뒤 30일 유예 중(사진을 내려받아야 함)일 때만 보인다.
   const paid = Boolean(session && account?.subscription.can_download);
   const ads = useAds();
+  const appLock = useAppLock();
 
   const scroll = useRef<ScrollView>(null);
   const [offsets, setOffsets] = useState<Partial<Record<SectionKey, number>>>({});
@@ -109,6 +112,8 @@ export default function SettingsScreen() {
         {session && (
           <SettingsSection title={t('account')}>
             {/* 공유 앨범에서 차단한 사람. 앨범을 나간 사람의 차단도 여기서 푼다. */}
+            {/* Apple로 쓰던 계정에 Google을 더해 두면 Android에서도 같은 계정에 들어온다. */}
+            <SignInMethodRows />
             <SettingsRow label={t('blockedUsers')} icon={ProhibitIcon} onPress={() => router.push('/blocked-users')} />
             <AccountRows />
           </SettingsSection>
@@ -116,6 +121,12 @@ export default function SettingsScreen() {
 
         <SettingsSection title={t('settings')}>
           <SettingsRow label={t('language')} icon={GlobeSimpleIcon} value={LANGUAGE_LABELS[language]} onPress={chooseLanguage} />
+          <SettingsSwitchRow
+            label={t('appLock')}
+            icon={LockIcon}
+            value={appLock.enabled}
+            onValueChange={(value) => void (value ? enableAppLock() : disableAppLock())}
+          />
           {/* 광고 동의를 받은 지역(UMP)이면 언제든 동의를 바꿀 수 있어야 한다. */}
           {ads.privacyOptions && (
             <SettingsRow label={t('adPrivacy')} icon={SlidersHorizontalIcon} onPress={showAdPrivacyOptions} />

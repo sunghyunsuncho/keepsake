@@ -679,7 +679,8 @@ async function findSameNamedAsset(row: Pick<DownloadableMoment, 'taken_at'>, fil
 }
 
 /** 사진 하나를 받아 destination에 둔다. 저장한 형식의 확장자를 돌려준다. */
-async function downloadTo(id: string, variant: Variant, destination: File) {
+/** Cloud 파일을 destination으로 받는다. 서버가 알려 준 확장자를 돌려준다 (다른 앱으로 보낼 때도 쓴다). */
+export async function downloadTo(id: string, variant: Variant, destination: File) {
   const info = unwrap(
     await cloudApi.GET('/moments/{moment_id}/photo', {
       params: { path: { moment_id: id }, query: { variant } },

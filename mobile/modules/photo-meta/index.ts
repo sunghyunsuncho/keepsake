@@ -42,6 +42,7 @@ type PhotoMetaNative = {
   transcodeVideo(inputUri: string, outputUri: string): Promise<void>;
   writeImageMetadata(uri: string, metadata: ImageMetadata): Promise<void>;
   windowFrame?(): Promise<WindowFrame | null>;
+  setRecentsPreviewHidden?(hidden: boolean): Promise<boolean>;
 };
 
 /** 앱 창의 화면 좌표(pt). iOS만 있다. */
@@ -101,4 +102,13 @@ export function writeImageMetadata(fileUri: string, metadata: ImageMetadata) {
 export async function windowFrame(): Promise<WindowFrame | null> {
   if (typeof PhotoMeta.windowFrame !== 'function') return null;
   return PhotoMeta.windowFrame();
+}
+
+/**
+ * 최근 앱 화면의 미리보기를 숨긴다 (Android 13+ 전용). 앱 잠금을 켜 두면 기록이 비치지 않게 쓴다.
+ * iOS나 함수가 없는 이전 네이티브 빌드(OTA)면 아무것도 하지 않는다.
+ */
+export async function setRecentsPreviewHidden(hidden: boolean) {
+  if (typeof PhotoMeta.setRecentsPreviewHidden !== 'function') return false;
+  return PhotoMeta.setRecentsPreviewHidden(hidden);
 }

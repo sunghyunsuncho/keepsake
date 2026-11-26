@@ -11,23 +11,27 @@ import { MomentPhoto } from '@/components/moment-photo';
 import { Spacing } from '@/constants/theme';
 import { ALL_ALBUM_ID, listAlbumMoments, listOnThisDay } from '@/db/albums';
 import { useDbQuery } from '@/db/changes';
-import type { Moment } from '@/db/moments';
+import { type Moment, searchMoments } from '@/db/moments';
 import { DEFAULT_SETTINGS, getSettings } from '@/db/settings';
 import { formatFullDate } from '@/lib/dates';
 import { sortForGallery } from '@/lib/gallery';
 import { localizeText, useTranslation } from '@/lib/i18n';
+import { shareMomentFromScreen } from '@/lib/share';
 
-// 전체 화면으로 보기: 앨범(또는 '몇 년 전 오늘')의 사진을 옆으로 넘겨 본다. 동영상은 보이는 페이지만 재생한다.
+// 전체 화면으로 보기: 앨범(또는 '몇 년 전 오늘', 찾은 기록)의 사진을 옆으로 넘겨 본다. 동영상은 보이는 페이지만 재생한다.
 // 사진을 누르면 위아래 정보가 숨고, [기록 보기]로 메모를 열 수 있다.
 export default function ViewerScreen() {
-  const params = useLocalSearchParams<{ album?: string; onThisDay?: string; moment: string }>();
+  const params = useLocalSearchParams<{ album?: string; onThisDay?: string; search?: string; moment: string }>();
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { language } = useTranslation();
   const [chrome, setChrome] = useState(true);
+  const [sharing, setSharing] = useState(false);
   // 기록 화면을 위에 띄웠을 때는 그 화면의 상태 표시줄을 쓴다.
   const focused = useIsFocused();
-  const [index, setIndex] = useState(0);
+  // Pager가 첫 위치를 알리기 전에도(특히 검색 결과에서 중간 사진을 열 때) 아래 정보와
+  // 공유 대상이 실제 첫 페이지와 같아야 한다. 0을 기본값으로 두면 잠깐 첫 사진을 가리킨다.
+  const [index, setIndex] = useState<number | null>(null);
   const { data: settings } = useDbQuery(() => getSettings(db), [db]);
   const order = settings?.album_sort_order ?? DEFAULT_SETTINGS.album_sort_order;
 
@@ -35,13 +39,18 @@ export default function ViewerScreen() {
     () =>
       params.onThisDay
         ? listOnThisDay(db, params.onThisDay).then((groups) => groups.flatMap((g) => g.moments))
-        : listAlbumMoments(db, params.album ?? ALL_ALBUM_ID).then((items) => sortForGallery(items, order)),
-    [db, params.album, params.onThisDay, order],
+        : // 찾은 기록은 검색 화면과 같은 순서(최근에 찍은 순)로 넘겨 본다.
+          params.search
+          ? searchMoments(db, params.search)
+          : listAlbumMoments(db, params.album ?? ALL_ALBUM_ID).then((items) => sortForGallery(items, order)),
+    [db, params.album, params.onThisDay, params.search, order],
   );
   const moments = loaded ?? null;
   // 기록 화면에서 지우고 돌아오면 목록이 줄어들 수 있다.
   // iOS는 맨 앞에서 더 당기면 스크롤 위치가 음수가 되어 index가 -1이 될 수 있다.
-  const currentIndex = Math.max(Math.min(index, (moments?.length ?? 1) - 1), 0);
+  const initialIndex = Math.max(moments?.findIndex((moment) => moment.id === params.moment) ?? 0, 0);
+  const selectedIndex = index ?? initialIndex;
+  const currentIndex = Math.max(Math.min(selectedIndex, (moments?.length ?? 1) - 1), 0);
   const current: Moment | undefined = moments?.[currentIndex];
 
   return (
@@ -92,6 +101,15 @@ export default function ViewerScreen() {
               </Text>
             )}
           </View>
+          <Pressable
+            onPress={() => shareMomentFromScreen(current, setSharing)}
+            disabled={sharing}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={localizeText(language, '다른 앱으로 보내기')}
+            style={({ pressed }) => [styles.share, { opacity: pressed ? 0.7 : 1 }]}>
+            {sharing ? <ActivityIndicator color="#fff" /> : <Ionicons name="share-outline" size={22} color="#fff" />}
+          </Pressable>
           <Pressable
             onPress={() => router.push({ pathname: '/moment/[id]', params: { id: current.id } })}
             accessibilityRole="button"
@@ -207,4 +225,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
   openText: { color: '#fff', fontSize: 14, fontWeight: 700 },
+  share: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
 });

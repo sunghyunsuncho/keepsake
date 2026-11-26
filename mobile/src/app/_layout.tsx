@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ActionSheetHost } from '@/components/action-sheet';
 import { ActivityTracker } from '@/components/activity-tracker';
+import { AppLockGate } from '@/components/app-lock-gate';
 import { AppUpdates } from '@/components/app-updates';
 import { CloudSync } from '@/components/cloud-sync';
 import { LocalImportPrompt } from '@/components/local-import-prompt';
@@ -74,6 +75,8 @@ function RootLayout() {
                 <NotificationLinks />
                 <AppStack />
                 <ActionSheetHost />
+                {/* 맨 마지막에 두어 모든 화면과 시트 위를 덮는다. */}
+                <AppLockGate />
               </LocalizationProvider>
             </SQLiteProvider>
           </Suspense>
@@ -94,6 +97,7 @@ function AppStack() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="moment/[id]" options={{ title: '', header: StackHeader }} />
       <Stack.Screen name="day" options={{ title: title.day, header: StackHeader }} />
+      <Stack.Screen name="search" options={{ title: title.search, header: StackHeader }} />
       <Stack.Screen name="albums/[id]/index" options={{ title: '', header: StackHeader }} />
       <Stack.Screen name="album-map" options={{ title: title.map, header: StackHeader }} />
       <Stack.Screen name="albums/[id]/add" options={{ title: '', presentation: 'modal', header: ModalHeader }} />

@@ -20,6 +20,7 @@ import { Button } from '@/components/button';
 import { DateSheet } from '@/components/date-sheet';
 import { MomentPhoto } from '@/components/moment-photo';
 import { PHOTO_QUALITY } from '@/components/photo-quality';
+import { HeaderButton } from '@/components/stack-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -35,6 +36,7 @@ import { useCloudState } from '@/lib/cloud/engine';
 import { removeFromSharedAlbums, sharedAlbumCount } from '@/lib/cloud/shared';
 import { formatFullDate, formatTime, localDateKey } from '@/lib/dates';
 import { localizeText, showAlert, useTranslation } from '@/lib/i18n';
+import { shareMomentFromScreen } from '@/lib/share';
 
 export default function MomentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -71,6 +73,7 @@ function MomentEditor({ moment }: { moment: Moment }) {
   const [editingDate, setEditingDate] = useState(false);
   const [viewing, setViewing] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const offset = moment.taken_tz_offset;
   // 키보드가 메모 입력란을 가리지 않게 키보드만큼 화면 아래를 비운다 (Android 15, iPadOS 창 모드).
   // iOS 전체 화면은 ScrollView의 automaticallyAdjustKeyboardInsets가 맞추므로 0이다.
@@ -177,7 +180,17 @@ function MomentEditor({ moment }: { moment: Moment }) {
 
   return (
     <ThemedView style={[styles.flex, { paddingBottom: keyboardInset }]}>
-      <Stack.Screen options={{ title: formatFullDate(moment.taken_at, offset) }} />
+      <Stack.Screen
+        options={{
+          title: formatFullDate(moment.taken_at, offset),
+          headerRight: () =>
+            sharing ? (
+              <ActivityIndicator />
+            ) : (
+              <HeaderButton icon="share-outline" label="다른 앱으로 보내기" size={22} onPress={() => shareMomentFromScreen(moment, setSharing)} />
+            ),
+        }}
+      />
       <ScrollView
         ref={scroll}
         contentContainerStyle={styles.content}

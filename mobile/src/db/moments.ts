@@ -116,6 +116,35 @@ export function listMoments(db: SQLiteDatabase) {
   );
 }
 
+/** 검색어를 띄어쓰기로 나눈 낱말. 같은 낱말은 한 번만 본다. */
+export function searchTerms(query: string) {
+  // SQLite lower()는 ASCII만 바꾸므로 검색어도 ASCII만 소문자로 바꿔 같은 기준으로 맞춘다.
+  const lowered = query.trim().replace(/[A-Z]/g, (c) => c.toLowerCase());
+  return [...new Set(lowered.split(/\s+/).filter(Boolean))].slice(0, SEARCH_TERM_LIMIT);
+}
+
+const SEARCH_TERM_LIMIT = 8;
+export const SEARCH_RESULT_LIMIT = 300;
+
+/**
+ * 메모와 장소로 기록을 찾는다. 낱말마다 메모나 장소 어딘가에 들어 있어야 한다 ("제주 바다" → 둘 다 있는 기록).
+ * 기록은 기기 DB에만 있으므로 서버 없이, 로그인하지 않아도 찾는다. 최근에 찍은 순서로 돌려준다.
+ */
+export function searchMoments(db: SQLiteDatabase, query: string) {
+  const terms = searchTerms(query);
+  if (terms.length === 0) return Promise.resolve([] as Moment[]);
+  // LIKE의 %와 _는 글자 그대로 찾도록 \로 막는다. SQLite LIKE는 ASCII만 대소문자를 무시하므로 lower()로 맞춘다.
+  const patterns = terms.map((term) => `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+  const where = patterns
+    .map(() => `(lower(memo) LIKE ? ESCAPE '\\' OR lower(IFNULL(place_name, '')) LIKE ? ESCAPE '\\')`)
+    .join(' AND ');
+  return db.getAllAsync<Moment>(
+    `SELECT * FROM moments WHERE deleted_at IS NULL AND ${where}
+     ORDER BY taken_at DESC, created_at DESC LIMIT ${SEARCH_RESULT_LIMIT}`,
+    patterns.flatMap((pattern) => [pattern, pattern]),
+  );
+}
+
 /** 가장 최근에 보관한 사진. 고른 순서를 보여 주는 작은 미리보기에 쓴다. */
 export function listRecentlySavedMoments(db: SQLiteDatabase, limit: number) {
   return db.getAllAsync<Moment>(

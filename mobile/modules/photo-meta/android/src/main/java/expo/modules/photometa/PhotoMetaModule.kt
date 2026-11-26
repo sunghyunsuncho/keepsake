@@ -179,6 +179,15 @@ class PhotoMetaModule : Module() {
     }
 
     // 원본 파일의 EXIF OffsetTimeOriginal("+09:00") → 분 단위 오프셋. 없으면 null.
+    // 앱 잠금을 켜 두면 최근 앱 화면에 기록이 비치지 않게 한다 (Android 13+).
+    // 앱이 멈추는 순간 OS가 화면을 찍어 두므로 JS로 덮어서는 늦다. 스크린샷은 막지 않는다 (FLAG_SECURE와 다르다).
+    AsyncFunction("setRecentsPreviewHidden") { hidden: Boolean ->
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@AsyncFunction false
+      val activity = appContext.currentActivity ?: return@AsyncFunction false
+      activity.runOnUiThread { activity.setRecentsScreenshotEnabled(!hidden) }
+      true
+    }
+
     Function("readCaptureOffset") { uri: String ->
       val path = Uri.parse(uri).path ?: return@Function null
       try {

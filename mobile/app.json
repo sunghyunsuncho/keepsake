@@ -3,7 +3,7 @@
     "name": "Keepsake",
     "slug": "keepsake",
     "owner": "atelier-labs",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "keepsake",
@@ -81,6 +81,12 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-apple-authentication",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "앱 잠금을 켜면 Face ID로 잠금을 풉니다."
+        }
+      ],
       [
         "expo-notifications",
         {
