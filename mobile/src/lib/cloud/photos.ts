@@ -15,6 +15,7 @@ import { CloudError, cloudApi, unwrap } from '@/lib/cloud/session';
 import { assetFileUri, hasLimitedPhotoAccess, MEDIA_PERMISSIONS, MEDIA_TYPES } from '@/lib/photos';
 import { cacheDir } from '@/lib/storage';
 import { getCurrentLanguage, localizeText } from '@/lib/i18n';
+import { whileAwake } from '@/lib/keep-awake';
 
 // 사진 업로드·다운로드 (docs/PLAN.md §3.1). 사진 바이트는 서버를 거치지 않고 R2와 직접 오간다.
 //
@@ -148,14 +149,18 @@ export async function pendingUploads(db: SQLiteDatabase, now = new Date().toISOS
   );
 }
 
-/** 화면에 보이는 '올릴 사진' 수. 썸네일은 표시용에서 따라 만드는 작은 파일이라 세지 않는다. */
+/**
+ * 화면에 보이는 '올릴 사진' 수. 파일(표시용·원본·720p 영상)이 아니라 사진 장 수로 센다:
+ * 원본 보관 사진은 표시용과 원본 두 파일을 올리지만 한 장이다. 썸네일은 표시용에서 따라 만드는 작은 파일이라 보지 않는다.
+ */
 export async function countPendingUploads(db: SQLiteDatabase) {
   const row = await db.getFirstAsync<{ count: number }>(
-    `SELECT
-       SUM(CASE WHEN display_uploaded = 0 AND ${inCloudAlbum()} THEN 1 ELSE 0 END) +
-       SUM(CASE WHEN original_uploaded = 0 AND ${wantsOriginal()} THEN 1 ELSE 0 END) +
-       SUM(CASE WHEN compact_uploaded = 0 AND ${WANTS_COMPACT} THEN 1 ELSE 0 END) AS count
-     FROM moments WHERE ${ON_DEVICE}`,
+    `SELECT COUNT(*) AS count FROM moments
+     WHERE ${ON_DEVICE} AND (
+       (display_uploaded = 0 AND ${inCloudAlbum()})
+       OR (original_uploaded = 0 AND ${wantsOriginal()})
+       OR (compact_uploaded = 0 AND ${WANTS_COMPACT})
+     )`,
   );
   return row?.count ?? 0;
 }
@@ -241,23 +246,50 @@ const SHARED_FULL_RETRY_MS = 6 * 60 * 60 * 1000;
  * 그 밖의 실패(공유 앨범 용량이 찬 경우 포함)는 사진별로 기록하고 다음 사진으로 넘어간다.
  * sharedOnly: 구독하지 않았거나 유예 중이면 공유 앨범의 사진만 올린다 (앨범 용량에서 센다).
  */
-export async function uploadPending(db: SQLiteDatabase, shouldStop: () => boolean, sharedOnly = false) {
+export async function uploadPending(
+  db: SQLiteDatabase,
+  shouldStop: () => boolean,
+  sharedOnly = false,
+  onProgress?: (done: number, total: number) => void,
+) {
+  const items = await pendingUploads(db, undefined, sharedOnly);
+  if (items.length === 0) return 0;
+  // 진행률은 화면의 '올릴 사진' 수(countPendingUploads)처럼 사진 장 수로 보여 준다. 썸네일은 표시용을 따라가는
+  // 작은 파일이라 세지 않는다. 표시용을 모든 사진에 먼저 올리고 원본은 그 뒤에 올리므로, 다 끝난 사진만 세면
+  // 표시용을 올리는 동안 0장에 멈춰 보인다. 그래서 처리한 파일 비율을 사진 장 수로 환산해 꾸준히 오르게 한다.
+  const counted = (item: PendingUpload) => item.variant !== 'thumb';
+  const files = items.filter(counted).length;
+  const total = new Set(items.filter(counted).map((item) => item.id)).size;
+  let filesDone = 0;
   let uploaded = 0;
-  for (const item of await pendingUploads(db, undefined, sharedOnly)) {
-    if (shouldStop()) break;
-    try {
-      if (await uploadOne(db, item)) uploaded++;
-    } catch (e) {
-      if (e instanceof CloudError && e.status === 413 && e.message === SHARED_ALBUM_FULL) {
-        await recordFailure(db, item, e, SHARED_FULL_RETRY_MS);
-        continue;
+  // 썸네일만 남았으면 진행률을 보여 주지 않는다 (0/0). 같은 수는 다시 알리지 않는다 (화면을 다시 그리지 않게).
+  let shown = -1;
+  const report = (done: number) => {
+    if (total === 0 || done === shown) return;
+    shown = done;
+    onProgress?.(done, total);
+  };
+  report(0);
+  await whileAwake(async () => {
+    for (const item of items) {
+      if (shouldStop()) break;
+      try {
+        if (await uploadOne(db, item)) uploaded++;
+      } catch (e) {
+        if (e instanceof CloudError && e.status === 413 && e.message === SHARED_ALBUM_FULL) {
+          await recordFailure(db, item, e, SHARED_FULL_RETRY_MS);
+        } else {
+          if (e instanceof CloudError && (e.status === 403 || e.status === 413 || e.status === 401)) throw e;
+          await recordFailure(db, item, e, e instanceof TooLargeError ? TOO_LARGE_RETRY_MS : undefined);
+        }
       }
-      if (e instanceof CloudError && (e.status === 403 || e.status === 413 || e.status === 401)) throw e;
-      await recordFailure(db, item, e, e instanceof TooLargeError ? TOO_LARGE_RETRY_MS : undefined);
+      // 실패해서 다음에 다시 할 파일도 이번 차례는 끝났으므로 센다.
+      if (counted(item)) report(Math.floor((++filesDone * total) / files));
     }
-  }
-  // 화면의 'Cloud에 보관됨' 표시와 Cloud에만 있는 원본 수가 달라진다.
-  if (uploaded > 0) notifyChange();
+  }).finally(() => {
+    // 화면의 'Cloud에 보관됨' 표시와 Cloud에만 있는 원본 수가 달라진다. 중간에 멈춰도 올린 사진은 반영한다.
+    if (uploaded > 0) notifyChange();
+  });
   return uploaded;
 }
 
@@ -567,22 +599,24 @@ export async function saveOriginalsToLibrary(
   let failed = 0;
   let linked = 0;
   try {
-    for (const [index, row] of rows.entries()) {
-      onProgress(index, rows.length);
-      try {
-        const result = await saveOrFindPhoto(row, options.includeEfficient ?? false);
-        if (result.linked) linked++;
-        await db.runAsync(
-          'UPDATE moments SET source_asset_id = ?, source_uri = ?, source_missing = 0, source_link_synced = 0 WHERE id = ?',
-          result.asset.id,
-          result.asset.uri,
-          row.id,
-        );
-      } catch (e) {
-        if (e instanceof CloudError && (e.status === 403 || e.status === 401)) throw e;
-        failed++;
+    await whileAwake(async () => {
+      for (const [index, row] of rows.entries()) {
+        onProgress(index, rows.length);
+        try {
+          const result = await saveOrFindPhoto(row, options.includeEfficient ?? false);
+          if (result.linked) linked++;
+          await db.runAsync(
+            'UPDATE moments SET source_asset_id = ?, source_uri = ?, source_missing = 0, source_link_synced = 0 WHERE id = ?',
+            result.asset.id,
+            result.asset.uri,
+            row.id,
+          );
+        } catch (e) {
+          if (e instanceof CloudError && (e.status === 403 || e.status === 401)) throw e;
+          failed++;
+        }
       }
-    }
+    });
   } finally {
     // 중간에 멈춰도 그때까지 저장한 사진은 화면에 반영한다.
     notifyChange();

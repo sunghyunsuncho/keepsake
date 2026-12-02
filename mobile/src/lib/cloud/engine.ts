@@ -35,6 +35,8 @@ export type CloudState = {
   /** 마지막 동기화에서 생긴 문제 (사용자에게 보여줄 문장) */
   problem: string | null;
   pendingUploads: number;
+  /** 지금 올리고 있는 사진 진행률 (사진 장 수, pendingUploads와 같은 단위). 올리는 중이 아니면 null. */
+  uploadProgress: { done: number; total: number } | null;
   lastSyncedAt: string | null;
 };
 
@@ -43,6 +45,7 @@ let state: CloudState = {
   running: false,
   problem: null,
   pendingUploads: 0,
+  uploadProgress: null,
   lastSyncedAt: null,
 };
 const listeners = new Set<() => void>();
@@ -183,7 +186,14 @@ async function runOnce(db: SQLiteDatabase, onlyIfLocalChanges: boolean) {
         problem = 'Wi-Fi에 연결되면 사진을 올릴게요.';
       } else {
         try {
-          uploaded = await uploadPending(db, () => stopRequested, sharedOnly);
+          try {
+            // 올리는 동안 화면은 '올릴 사진' 수 대신 이 진행률을 보여 준다 (그 수는 동기화가 끝나야 다시 센다).
+            uploaded = await uploadPending(db, () => stopRequested, sharedOnly, (done, total) =>
+              update({ uploadProgress: { done, total } }),
+            );
+          } finally {
+            update({ uploadProgress: null });
+          }
           // 효율 보관으로 바꾼 동영상의 원본은 720p 영상(compact)이 올라간 뒤에야 지울 수 있다.
           if (uploaded > 0) released += await releaseUnwantedPhotos(db);
         } catch (e) {
@@ -257,7 +267,7 @@ async function leaveAccount() {
   await setCloudSpace(null);
   await saveSession(null);
   pushTokenChecked = false;
-  update({ account: null, problem: null, pendingUploads: 0, lastSyncedAt: null });
+  update({ account: null, problem: null, pendingUploads: 0, uploadProgress: null, lastSyncedAt: null });
 }
 
 // 서버가 세션을 거절했다. 도는 동기화의 요청 안에서 불리므로 그 동기화를 기다리지 않는다.

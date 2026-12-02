@@ -47,9 +47,12 @@ export function SettingsRow({
   chevron,
   children,
   switchValue,
+  note,
 }: {
   label: string;
   value?: string | null;
+  /** 제목 아래 작은 안내 (진행 중인 작업 설명 등) */
+  note?: string | null;
   icon?: Icon;
   onPress?: () => void;
   destructive?: boolean;
@@ -80,9 +83,20 @@ export function SettingsRow({
       <View style={[styles.divider, { backgroundColor: theme.border }]} />
       {Icon && <Icon size={18} color={destructive ? theme.danger : theme.textSecondary} weight="regular" />}
       {/* 현지화 문구는 언어에 따라 길이가 크게 달라진다. 제목을 자르지 않고 두 줄까지 보여 준다. */}
-      <ThemedText style={[styles.label, { color: tint }]} numberOfLines={2}>
-        {label}
-      </ThemedText>
+      {note ? (
+        <View style={styles.labelColumn}>
+          <ThemedText style={[styles.labelText, { color: tint }]} numberOfLines={2}>
+            {label}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {note}
+          </ThemedText>
+        </View>
+      ) : (
+        <ThemedText style={[styles.label, { color: tint }]} numberOfLines={2}>
+          {label}
+        </ThemedText>
+      )}
       {loading ? (
         <ActivityIndicator />
       ) : (
@@ -167,5 +181,7 @@ const styles = StyleSheet.create({
   },
   divider: { position: 'absolute', top: 0, left: Spacing.three, right: Spacing.three, height: StyleSheet.hairlineWidth },
   label: { flex: 1, fontSize: 16, lineHeight: 22 },
+  labelColumn: { flex: 1, gap: 2 },
+  labelText: { fontSize: 16, lineHeight: 22 },
   value: { flexShrink: 1, textAlign: 'right', marginRight: Spacing.one },
 });

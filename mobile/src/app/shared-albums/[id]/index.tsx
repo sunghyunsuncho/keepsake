@@ -72,6 +72,7 @@ import {
   showAlert,
   useTranslation,
 } from '@/lib/i18n';
+import { DOWNLOAD_NOTE } from '@/lib/keep-awake';
 
 /** 촬영 시각이 없는 항목은 담은 시각으로 묶는다. */
 type DatedItem = SharedItem & { taken_at: string };
@@ -100,7 +101,8 @@ export default function SharedAlbumScreen() {
   const [editing, setEditing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [removing, setRemoving] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  // 기기 사진첩으로 다운로드하는 진행률. 다운로드 중이 아니면 null.
+  const [downloading, setDownloading] = useState<{ done: number; total: number } | null>(null);
   const [openComments, setOpenComments] = useState(false);
   const [captioning, setCaptioning] = useState<SharedItem | null>(null);
   // 댓글을 남기면 사진 목록을 다시 받으므로, 같은 링크로 사진을 다시 열지 않게 연 링크를 기억한다.
@@ -288,9 +290,9 @@ export default function SharedAlbumScreen() {
         {
           text: '다운로드',
           onPress: async () => {
-            setDownloading(true);
+            setDownloading({ done: 0, total: downloadable.length });
             try {
-              const result = await saveSharedItemsToLibrary(db, id, downloadable, () => {});
+              const result = await saveSharedItemsToLibrary(db, id, downloadable, (done, total) => setDownloading({ done, total }));
               showAlert(
                 result.failed > 0 ? '일부 사진을 다운로드하지 못했어요' : '기기 사진첩으로 다운로드했어요',
                 result.failed > 0
@@ -304,7 +306,7 @@ export default function SharedAlbumScreen() {
             } catch (e) {
               showAlert('사진을 다운로드하지 못했어요', e instanceof SharedSaveError ? e.message : '잠시 후 다시 시도해 주세요.');
             } finally {
-              setDownloading(false);
+              setDownloading(null);
             }
           },
         },
@@ -315,7 +317,9 @@ export default function SharedAlbumScreen() {
     showActionSheet(album.title, undefined, [
       { text: '구성원과 앨범 관리', icon: 'people-outline', onPress: openManage },
       {
-        text: downloading ? '기기 사진첩으로 다운로드 중…' : '기기 사진첩으로 다운로드',
+        text: downloading
+          ? `${localizeText(language, '기기 사진첩으로 다운로드 중…')} ${downloading.done}/${downloading.total}`
+          : '기기 사진첩으로 다운로드',
         icon: 'download-outline',
         onPress: downloadToLibrary,
       },
@@ -375,6 +379,19 @@ export default function SharedAlbumScreen() {
           ),
         }}
       />
+      {downloading && (
+        <View style={[styles.editBar, styles.downloadBar, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <ActivityIndicator />
+          <View style={styles.flex}>
+            <ThemedText type="smallBold" localize={false}>
+              {`${localizeText(language, '기기 사진첩으로 다운로드 중…')} ${downloading.done}/${downloading.total}`}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {DOWNLOAD_NOTE}
+            </ThemedText>
+          </View>
+        </View>
+      )}
       <ZoomBar value={zoom} onChange={(next) => gallery.changeZoom(next)} />
       <View style={styles.compactControls}>
         <View style={styles.albumToolbar}>
@@ -700,6 +717,11 @@ function SaveToLibrary({ album, items }: { album: SharedAlbumDetail; items: Shar
           disabled={!!progress}
           onPress={save}
         />
+      )}
+      {progress && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {DOWNLOAD_NOTE}
+        </ThemedText>
       )}
     </View>
   );
@@ -1105,6 +1127,7 @@ const styles = StyleSheet.create({
   headerButtons: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   compactControls: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two, gap: Spacing.two },
   albumToolbar: { flexDirection: 'row', gap: Spacing.one },
+  downloadBar: { alignItems: 'flex-start' },
   editBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: StyleSheet.hairlineWidth, borderRadius: Spacing.two, marginHorizontal: Spacing.three, marginBottom: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   header: { gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.three },
   summary: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.one },

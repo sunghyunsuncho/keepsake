@@ -26,6 +26,7 @@ import { useCloudState } from '@/lib/cloud/engine';
 import { useCloudSession } from '@/lib/cloud/session';
 import { formatBytes } from '@/lib/storage';
 import { localizeText, photoCount, useTranslation } from '@/lib/i18n';
+import { UPLOAD_NOTE } from '@/lib/keep-awake';
 import { openSubscription } from '@/lib/cloud/subscribe';
 
 /** 계정의 안전 보관 공간: 안전 앨범 목록. 구독 중이거나 유예 기간에만 연다. */
@@ -164,7 +165,7 @@ function OfflineNotice() {
 function CloudAlbums() {
   const db = useSQLiteContext();
   const { language } = useTranslation();
-  const { account, running, problem, pendingUploads } = useCloudState();
+  const { account, running, problem, pendingUploads, uploadProgress } = useCloudState();
   const { data: albums } = useDbQuery(() => listAlbums(db, 'cloud'), [db]);
   const { data: recentMoments } = useDbQuery(() => listRecentCloudMoments(db, 3), [db]);
   const { data: pending } = useDbQuery(() => listCloudAlbumPending(db), [db]);
@@ -176,7 +177,10 @@ function CloudAlbums() {
   const allAlbum = albums[0];
   const cloudAlbums = albums.slice(1);
   // 할 일이 있을 때만 알린다. 마지막 동기화 시각은 안전 사진첩 설정(⚙)에서 본다.
-  const syncLine = running ? (language === 'en' ? 'Syncing…' : language === 'ja' ? '同期中…' : '동기화하는 중…') : canUpload && pendingUploads > 0 ? pendingUploadText(language, pendingUploads) : null;
+  // 사진을 올리는 중이면 몇 장째인지와, 앱을 나가면 멈춘다는 안내를 보여 준다.
+  const syncLine = uploadProgress
+    ? `${localizeText(language, '사진 올리는 중')} ${uploadProgress.done}/${uploadProgress.total}\n${localizeText(language, UPLOAD_NOTE)}`
+    : running ? (language === 'en' ? 'Syncing…' : language === 'ja' ? '同期中…' : '동기화하는 중…') : canUpload && pendingUploads > 0 ? pendingUploadText(language, pendingUploads) : null;
   const newAlbum = canUpload ? [{ icon: 'add' as const, label: '새 안전 앨범', onPress: () => router.push('/cloud-albums/new') }] : [];
 
   return (

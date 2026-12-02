@@ -41,6 +41,7 @@ import { useZoomedGallery } from '@/hooks/use-zoomed-gallery';
 import { syncCloud, useCloudState } from '@/lib/cloud/engine';
 import { PhotoSaveError, saveOriginalsToLibrary } from '@/lib/cloud/photos';
 import { localizeText, photoCount, selectionSummary, showAlert, useTranslation } from '@/lib/i18n';
+import { DOWNLOAD_NOTE } from '@/lib/keep-awake';
 import { mapsAvailable } from '@/lib/maps';
 
 // 앨범 하나: 해 → 달 → 날 → 이야기 순으로 당겨 보고(두 손가락 또는 위의 단계 버튼), 사진을 누르면 크게 본다.
@@ -57,7 +58,8 @@ export default function AlbumScreen() {
   const [choosingCover, setChoosingCover] = useState(false);
   const [editing, setEditing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [restoring, setRestoring] = useState(false);
+  // 기기 사진첩으로 다운로드하는 진행률. 다운로드 중이 아니면 null.
+  const [restoring, setRestoring] = useState<{ done: number; total: number } | null>(null);
   const order = settings?.album_sort_order ?? DEFAULT_SETTINGS.album_sort_order;
   const gallery = useZoomedGallery(moments ?? undefined, {
     order,
@@ -190,9 +192,9 @@ export default function AlbumScreen() {
         {
           text: '다운로드',
           onPress: async () => {
-            setRestoring(true);
+            setRestoring({ done: 0, total: restoreIds.length });
             try {
-              const result = await saveOriginalsToLibrary(db, () => {}, { momentIds: restoreIds, includeEfficient: true });
+              const result = await saveOriginalsToLibrary(db, (done, total) => setRestoring({ done, total }), { momentIds: restoreIds, includeEfficient: true });
               // source_link_synced = 0으로 표시한 연결을 바로 계정에 보낸다.
               await syncCloud(db);
               const saved = result.total - result.failed - result.linked;
@@ -210,7 +212,7 @@ export default function AlbumScreen() {
             } catch (e) {
               showAlert('사진을 다운로드하지 못했어요', e instanceof PhotoSaveError ? e.message : '잠시 후 다시 시도해 주세요.');
             } finally {
-              setRestoring(false);
+              setRestoring(null);
             }
           },
         },
@@ -226,7 +228,9 @@ export default function AlbumScreen() {
       ...(isCloud && canDownload
         ? [
             {
-              text: restoring ? '기기 사진첩으로 다운로드 중…' : '기기 사진첩으로 다운로드',
+              text: restoring
+                ? `${localizeText(language, '기기 사진첩으로 다운로드 중…')} ${restoring.done}/${restoring.total}`
+                : '기기 사진첩으로 다운로드',
               icon: 'download-outline' as const,
               onPress: restoreOriginals,
             },
@@ -363,6 +367,19 @@ export default function AlbumScreen() {
     <ThemedView style={styles.flex}>
       {header}
       {album && isCloud && isCustom && <CloudAlbumInfo album={album} onPressQuality={chooseQuality} />}
+      {restoring && (
+        <View style={[styles.editBar, styles.restoreBar, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <ActivityIndicator />
+          <View style={styles.flex}>
+            <ThemedText type="smallBold" localize={false}>
+              {`${localizeText(language, '기기 사진첩으로 다운로드 중…')} ${restoring.done}/${restoring.total}`}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {DOWNLOAD_NOTE}
+            </ThemedText>
+          </View>
+        </View>
+      )}
       <ZoomBar value={zoom} onChange={(next) => gallery.changeZoom(next)} />
       <View style={styles.compactControls}>
         {isCustom && (
@@ -523,6 +540,7 @@ const styles = StyleSheet.create({
   },
   compactControls: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two, gap: Spacing.two },
   albumToolbar: { flexDirection: 'row', gap: Spacing.one },
+  restoreBar: { alignItems: 'flex-start' },
   editBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: StyleSheet.hairlineWidth, borderRadius: Spacing.two, marginHorizontal: Spacing.three, marginBottom: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   cloudInfo: {
     gap: Spacing.one,

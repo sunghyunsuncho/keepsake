@@ -13,6 +13,7 @@ import type { AppLanguage } from '@/db/settings';
 import { CloudError, cloudApi, unwrap } from '@/lib/cloud/session';
 import { pushChanges } from '@/lib/cloud/sync';
 import { MEDIA_PERMISSIONS } from '@/lib/photos';
+import { whileAwake } from '@/lib/keep-awake';
 import { cacheDir } from '@/lib/storage';
 
 // 공유 앨범 (docs/PLAN.md §0 '공유 앨범', docs/PRICING.md). 가족·친구·파트너가 함께 사진을 담는 안전 앨범이다.
@@ -491,7 +492,17 @@ function savedFileName(item: SharedItem) {
  * 원본 → 720p 동영상 → 표시용 순으로 있는 가장 좋은 파일을 받는다. 저장한 항목은 기억해 두고 다시 받지 않는다.
  * 기록(나의 순간들)으로 만들지는 않는다: 남길지는 고르기에서 사용자가 정한다.
  */
-export async function saveSharedItemsToLibrary(
+export function saveSharedItemsToLibrary(
+  db: SQLiteDatabase,
+  albumId: string,
+  items: SharedItem[],
+  onProgress: (done: number, total: number) => void,
+) {
+  // 여러 장을 받는 동안 화면이 꺼져 작업이 멈추지 않게 한다.
+  return whileAwake(() => saveItems(db, albumId, items, onProgress));
+}
+
+async function saveItems(
   db: SQLiteDatabase,
   albumId: string,
   items: SharedItem[],

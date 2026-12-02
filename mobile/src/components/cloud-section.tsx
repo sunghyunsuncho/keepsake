@@ -15,6 +15,7 @@ import { MANAGE_SUBSCRIPTION_URL, purchasesAvailable } from '@/lib/cloud/purchas
 import { useCloudSession } from '@/lib/cloud/session';
 import { formatBytes } from '@/lib/storage';
 import { photoCount, showAlert, useTranslation } from '@/lib/i18n';
+import { DOWNLOAD_NOTE, UPLOAD_NOTE } from '@/lib/keep-awake';
 
 // 설정 탭의 계정·보관 행들. 상태 판단은 서버가 준 subscription 값을 그대로 보여준다.
 // 등급: 로그인하지 않으면 백업 없음 → 로그인하면 기록 백업(RecordBackupRows) → 구독하면 사진 보관(CloudLibraryRows).
@@ -51,7 +52,7 @@ export function RecordBackupRows() {
 export function CloudLibraryRows() {
   const db = useSQLiteContext();
   const { language } = useTranslation();
-  const { account, pendingUploads } = useCloudState();
+  const { account, pendingUploads, uploadProgress } = useCloudState();
   const { data: settings } = useDbQuery(() => getSettings(db), [db]);
   const { data: missingOriginals } = useDbQuery(() => countMissingOriginals(db), [db]);
   const [downloading, setDownloading] = useState<{ done: number; total: number } | null>(null);
@@ -93,7 +94,17 @@ export function CloudLibraryRows() {
         />
       )}
       <SettingsRow label="사용한 공간" icon={ChartPieSliceIcon} value={`${formatBytes(usage.bytes_total)} / ${formatBytes(usage.max_bytes)}`} />
-      {subscription.can_upload && pendingUploads > 0 && <SettingsRow label="올릴 사진" icon={ArrowCircleUpIcon} value={photoCount(language, pendingUploads)} />}
+      {uploadProgress ? (
+        <SettingsRow
+          label="사진 올리는 중"
+          icon={ArrowCircleUpIcon}
+          value={`${uploadProgress.done}/${uploadProgress.total}`}
+          note={UPLOAD_NOTE}
+        />
+      ) : (
+        subscription.can_upload &&
+        pendingUploads > 0 && <SettingsRow label="올릴 사진" icon={ArrowCircleUpIcon} value={photoCount(language, pendingUploads)} />
+      )}
       {subscription.can_upload && (
         <SettingsSwitchRow
           label="Wi-Fi에서만 사진 올리기"
@@ -109,7 +120,9 @@ export function CloudLibraryRows() {
           label="원본을 기기 사진첩에 저장"
           icon={DownloadSimpleIcon}
           value={downloading ? `${downloading.done}/${downloading.total}` : photoCount(language, missingOriginals ?? 0)}
-          disabled={downloading !== null}
+          // 받는 중에는 흐리게 하지 않는다 (안내 문구를 읽을 수 있게). 다시 눌러도 fetchOriginals가 무시한다.
+          note={downloading ? DOWNLOAD_NOTE : null}
+          chevron={downloading === null}
           onPress={fetchOriginals}
         />
       )}
