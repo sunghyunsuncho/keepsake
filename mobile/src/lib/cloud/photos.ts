@@ -113,7 +113,9 @@ function inPersonalAlbum(originalOnly: boolean) {
 function wantsOriginal(sharedOnly = false) {
   const shared = `EXISTS (SELECT 1 FROM shared_items s WHERE s.moment_id = moments.id AND s.photo_quality = 'original')`;
   if (sharedOnly) return `(${shared})`;
-  return `(${shared} OR (${inPersonalAlbum(false)} AND (cloud_quality = 'original'
+  // 결과가 늘 참·거짓이어야 한다. cloud_quality가 NULL일 때 `cloud_quality = 'original'`은 NULL이 되어 식 전체가
+  // NULL이 되고, NOT wantsOriginal()도 NULL이라 효율 보관 사진의 원본을 지우지 않고 720p 영상도 올리지 않았다.
+  return `(${shared} OR (${inPersonalAlbum(false)} AND (IFNULL(cloud_quality, '') = 'original'
     OR (cloud_quality IS NULL AND ${inPersonalAlbum(true)}))))`;
 }
 
