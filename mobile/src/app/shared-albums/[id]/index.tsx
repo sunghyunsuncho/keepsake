@@ -650,11 +650,16 @@ function SaveToLibrary({ album, items }: { album: SharedAlbumDetail; items: Shar
   const { language } = useTranslation();
   const { data: unsaved } = useDbQuery(() => unsavedSharedItems(db, items), [db, items]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  // 같은 프레임에 두 번 눌려도 state는 아직 이전 값이므로 ref로 막는다.
+  const saving = useRef(false);
   const cleanup = album.storage.cleanup_after;
   const unfunded = album.storage.capacity_bytes === 0 && album.storage.bytes_total > 0;
 
   const save = async () => {
-    if (!unsaved?.length) return;
+    // 첫 진행률은 사진 접근 권한을 받은 뒤에 오므로, 그 전에 다시 눌러도 겹쳐 받지 않게 바로 표시한다.
+    if (saving.current || !unsaved?.length) return;
+    saving.current = true;
+    setProgress({ done: 0, total: unsaved.length });
     try {
       const result = await saveSharedItemsToLibrary(db, album.id, unsaved, (done, total) => setProgress({ done, total }));
       const saved = result.total - result.failed;
@@ -673,6 +678,7 @@ function SaveToLibrary({ album, items }: { album: SharedAlbumDetail; items: Shar
     } catch (e) {
       showAlert('저장하지 못했어요', e instanceof SharedSaveError ? e.message : '잠시 후 다시 시도해 주세요.');
     } finally {
+      saving.current = false;
       setProgress(null);
     }
   };

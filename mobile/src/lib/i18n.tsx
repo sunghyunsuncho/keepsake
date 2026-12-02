@@ -414,6 +414,7 @@ const legacyText: Record<string, { en: string; ja: string }> = {
   '사진 올리는 중': { en: 'Uploading photos', ja: '写真をアップロード中' },
   '앱을 나가면 멈췄다가 다시 열 때 이어서 올려요.': { en: 'Uploading pauses if you leave the app and picks up where it left off when you return.', ja: 'アプリを離れると一時停止し、もう一度開くと続きからアップロードします。' },
   '앱을 나가면 멈춰요. 다시 누르면 남은 사진만 받아요.': { en: 'Leaving the app pauses this. Tap again to get only the remaining photos.', ja: 'アプリを離れると止まります。もう一度タップすると、残りの写真だけを保存します。' },
+  '이 사진들은 이미 저장하고 있어요. 끝난 뒤 다시 시도해 주세요.': { en: 'These photos are already being saved. Try again once that finishes.', ja: 'これらの写真はすでに保存中です。終わってからもう一度お試しください。' },
   '앨범 용량': { en: 'Album storage', ja: 'アルバムの容量' },
   '구성원이 나가거나 구독이 끝나 앨범 용량이 줄었어요. 사진은 그대로 볼 수 있지만, 정리하기 전까지 새 사진은 담을 수 없어요. 아래 중에서 골라 주세요.': { en: 'The album’s storage shrank because a member left or a subscription ended. You can still view every photo, but you can’t add new ones until you free up space. Choose one of the options below.', ja: 'メンバーの退出やサブスクリプションの終了でアルバムの容量が減りました。写真はそのまま見られますが、整理するまで新しい写真は追加できません。以下から選んでください。' },
   '사진을 한 장씩 빼려면 사진을 눌러 크게 본 뒤 휴지통을 눌러요. 공유 앨범 용량만 따로 늘리는 추가 결제는 준비하고 있어요.': { en: 'To remove photos one at a time, open a photo and tap the trash icon. A separate add-on for more shared album storage is coming soon.', ja: '写真を1枚ずつ外すには、写真をタップして拡大表示し、ゴミ箱をタップします。共有アルバムの容量だけを増やす追加購入は準備中です。' },

@@ -13,7 +13,7 @@ import type { AppLanguage } from '@/db/settings';
 import { CloudError, cloudApi, unwrap } from '@/lib/cloud/session';
 import { pushChanges } from '@/lib/cloud/sync';
 import { MEDIA_PERMISSIONS } from '@/lib/photos';
-import { whileAwake } from '@/lib/keep-awake';
+import { ALREADY_SAVING, whileAwake } from '@/lib/keep-awake';
 import { cacheDir } from '@/lib/storage';
 
 // 공유 앨범 (docs/PLAN.md §0 '공유 앨범', docs/PRICING.md). 가족·친구·파트너가 함께 사진을 담는 안전 앨범이다.
@@ -498,9 +498,19 @@ export function saveSharedItemsToLibrary(
   items: SharedItem[],
   onProgress: (done: number, total: number) => void,
 ) {
+  // 앨범 메뉴와 저장 카드가 같은 항목을 동시에 받으면 임시 파일이 겹치고 사진첩에 두 번 저장된다.
+  // 다른 곳에서 받고 있는 항목은 빼고, 모두 받는 중이면 끝난 뒤 다시 하도록 알린다.
+  const mine = items.filter((item) => !savingItems.has(item.id));
+  if (items.length > 0 && mine.length === 0) return Promise.reject(new SharedSaveError(ALREADY_SAVING));
+  for (const item of mine) savingItems.add(item.id);
   // 여러 장을 받는 동안 화면이 꺼져 작업이 멈추지 않게 한다.
-  return whileAwake(() => saveItems(db, albumId, items, onProgress));
+  return whileAwake(() => saveItems(db, albumId, mine, onProgress)).finally(() => {
+    for (const item of mine) savingItems.delete(item.id);
+  });
 }
+
+/** 지금 기기 사진첩에 저장하고 있는 공유 항목 */
+const savingItems = new Set<string>();
 
 async function saveItems(
   db: SQLiteDatabase,

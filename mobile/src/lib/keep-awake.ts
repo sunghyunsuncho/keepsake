@@ -4,6 +4,8 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 // 올리기는 앱을 다시 열면 동기화가 남은 사진부터 이어서 올리고, 받기는 다시 누르면 받은 사진을 건너뛴다.
 export const UPLOAD_NOTE = '앱을 나가면 멈췄다가 다시 열 때 이어서 올려요.';
 export const DOWNLOAD_NOTE = '앱을 나가면 멈춰요. 다시 누르면 남은 사진만 받아요.';
+// 같은 사진을 두 곳(설정과 앨범, 공유 앨범의 메뉴와 저장 카드)에서 겹쳐 받으려 할 때.
+export const ALREADY_SAVING = '이 사진들은 이미 저장하고 있어요. 끝난 뒤 다시 시도해 주세요.';
 
 let nextTag = 0;
 

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Linking } from 'react-native';
 import { ArrowCircleUpIcon, ArrowsClockwiseIcon, ChartPieSliceIcon, CloudArrowUpIcon, CreditCardIcon, DownloadSimpleIcon, HourglassIcon, SignOutIcon, TrashIcon, WifiHighIcon } from 'phosphor-react-native';
 
@@ -56,11 +56,14 @@ export function CloudLibraryRows() {
   const { data: settings } = useDbQuery(() => getSettings(db), [db]);
   const { data: missingOriginals } = useDbQuery(() => countMissingOriginals(db), [db]);
   const [downloading, setDownloading] = useState<{ done: number; total: number } | null>(null);
+  // 같은 프레임에 두 번 눌려도 state는 아직 이전 값이므로 ref로 막는다.
+  const saving = useRef(false);
   const subscription = account?.subscription;
   if (!account || !subscription?.can_download) return null;
 
   const fetchOriginals = async () => {
-    if (downloading) return;
+    if (saving.current) return;
+    saving.current = true;
     setDownloading({ done: 0, total: missingOriginals ?? 0 });
     try {
       const result = await saveOriginalsToLibrary(db, (done, total) => setDownloading({ done, total }));
@@ -77,6 +80,7 @@ export function CloudLibraryRows() {
     } catch (e) {
       showAlert('사진을 저장하지 못했어요', e instanceof PhotoSaveError ? e.message : '잠시 후 다시 시도해 주세요.');
     } finally {
+      saving.current = false;
       setDownloading(null);
     }
   };

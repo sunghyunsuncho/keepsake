@@ -15,7 +15,7 @@ import { CloudError, cloudApi, unwrap } from '@/lib/cloud/session';
 import { assetFileUri, hasLimitedPhotoAccess, MEDIA_PERMISSIONS, MEDIA_TYPES } from '@/lib/photos';
 import { cacheDir } from '@/lib/storage';
 import { getCurrentLanguage, localizeText } from '@/lib/i18n';
-import { whileAwake } from '@/lib/keep-awake';
+import { ALREADY_SAVING, whileAwake } from '@/lib/keep-awake';
 
 // 사진 업로드·다운로드 (docs/PLAN.md §3.1). 사진 바이트는 서버를 거치지 않고 R2와 직접 오간다.
 //
@@ -567,6 +567,9 @@ export async function countMissingOriginals(db: SQLiteDatabase) {
 
 export class PhotoSaveError extends Error {}
 
+/** 지금 기기 사진첩에 저장하고 있는 기록. 두 화면에서 같은 사진을 겹쳐 받지 않게 한다. */
+const savingMoments = new Set<string>();
+
 /**
  * Cloud에만 있는 원본을 기기 사진첩에 저장하고 기록을 그 사진에 잇는다
  * (새 기기 복원, 구독 만료 후 30일 안의 전체 다운로드).
@@ -586,7 +589,7 @@ export async function saveOriginalsToLibrary(
   if (!permission.granted) throw new PhotoSaveError('사진을 저장하려면 사진 접근을 허용해 주세요.');
 
   const ids = options.momentIds ?? null;
-  const rows = await db.getAllAsync<DownloadableMoment>(
+  const found = await db.getAllAsync<DownloadableMoment>(
     `SELECT id, original_filename, media_type, taken_at, taken_tz_offset, lat, lng,
        original_uploaded, display_uploaded, compact_uploaded
      FROM moments
@@ -596,6 +599,11 @@ export async function saveOriginalsToLibrary(
      ORDER BY taken_at`,
     ...(ids ?? []),
   );
+  // 설정의 '원본 저장'과 앨범의 '다운로드'가 같은 사진을 동시에 받으면 사진첩에 두 번 저장된다.
+  // 다른 곳에서 받고 있는 사진은 빼고, 모두 받는 중이면 끝난 뒤 다시 하도록 알린다.
+  const rows = found.filter((row) => !savingMoments.has(row.id));
+  if (found.length > 0 && rows.length === 0) throw new PhotoSaveError(ALREADY_SAVING);
+  for (const row of rows) savingMoments.add(row.id);
   let failed = 0;
   let linked = 0;
   try {
@@ -618,6 +626,7 @@ export async function saveOriginalsToLibrary(
       }
     });
   } finally {
+    for (const row of rows) savingMoments.delete(row.id);
     // 중간에 멈춰도 그때까지 저장한 사진은 화면에 반영한다.
     notifyChange();
   }
