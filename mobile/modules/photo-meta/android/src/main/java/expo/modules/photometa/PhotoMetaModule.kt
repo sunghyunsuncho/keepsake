@@ -1,5 +1,6 @@
 package expo.modules.photometa
 
+import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
 import android.media.MediaMetadataRetriever
@@ -186,6 +187,14 @@ class PhotoMetaModule : Module() {
       val activity = appContext.currentActivity ?: return@AsyncFunction false
       activity.runOnUiThread { activity.setRecentsScreenshotEnabled(!hidden) }
       true
+    }
+
+    // 이 앱 빌드에 Google 지도 키가 들어 있는지 (AndroidManifest의 com.google.android.geo.API_KEY).
+    // 키 없이 지도를 만들면 앱이 꺼진다. JS 설정(extra)은 OTA로 바뀔 수 있어, 설치된 앱 자체를 본다.
+    Function("hasGoogleMapsKey") {
+      val context = appContext.reactContext ?: return@Function false
+      val info = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+      !info.metaData?.getString("com.google.android.geo.API_KEY").isNullOrBlank()
     }
 
     Function("readCaptureOffset") { uri: String ->

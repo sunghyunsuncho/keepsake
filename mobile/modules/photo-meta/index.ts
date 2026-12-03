@@ -43,6 +43,8 @@ type PhotoMetaNative = {
   writeImageMetadata(uri: string, metadata: ImageMetadata): Promise<void>;
   windowFrame?(): Promise<WindowFrame | null>;
   setRecentsPreviewHidden?(hidden: boolean): Promise<boolean>;
+  /** Android만. 이 함수가 없는 예전 빌드는 키가 없는 것으로 본다. */
+  hasGoogleMapsKey?(): boolean;
 };
 
 /** 앱 창의 화면 좌표(pt). iOS만 있다. */
@@ -111,4 +113,13 @@ export async function windowFrame(): Promise<WindowFrame | null> {
 export async function setRecentsPreviewHidden(hidden: boolean) {
   if (typeof PhotoMeta.setRecentsPreviewHidden !== 'function') return false;
   return PhotoMeta.setRecentsPreviewHidden(hidden);
+}
+
+/** 설치된 Android 앱에 Google 지도 키가 들어 있는지. 확인 기능이 없는 예전 빌드나 iOS는 false. */
+export function hasGoogleMapsKey() {
+  try {
+    return PhotoMeta.hasGoogleMapsKey?.() ?? false;
+  } catch {
+    return false;
+  }
 }
