@@ -7,6 +7,7 @@ import { Directory, Paths } from 'expo-file-system';
 //   <cache>/cloud-thumb/{moment_id}.jpg     Cloud에서 받은 썸네일 (목록·표지)
 //   <cache>/shared-display/{item_id}.jpg     공유 앨범에서 다른 구성원이 올린 표시용 사진
 //   <cache>/shared-thumb/{item_id}.jpg       공유 앨범 항목의 썸네일
+//   <cache>/shared-list/{user_id}.json       마지막으로 받은 공유 앨범 목록 (받는 동안 먼저 보여 준다)
 //   <cache>/upload/                          Cloud에 올리는 동안만 두는 임시 파일
 
 export function cacheDir(name: string) {
@@ -15,9 +16,16 @@ export function cacheDir(name: string) {
   return dir;
 }
 
+// 캐시를 비운 횟수. 캐시 파일을 메모리에도 들고 있는 곳(공유 앨범 목록)이 비운 뒤의 옛 내용을 쓰지 않게 비교한다.
+let clearCount = 0;
+export function cacheGeneration() {
+  return clearCount;
+}
+
 /** Cloud에서 받아 둔 표시용 사진을 지운다. 서버 데이터가 지워진 뒤 기기에 남기지 않기 위해서다. */
 export function clearCloudDisplayCache() {
-  for (const name of ['cloud-display', 'cloud-thumb', 'shared-display', 'shared-thumb']) {
+  clearCount += 1;
+  for (const name of ['cloud-display', 'cloud-thumb', 'shared-display', 'shared-thumb', 'shared-list']) {
     const dir = new Directory(Paths.cache, name);
     if (dir.exists) dir.delete();
   }

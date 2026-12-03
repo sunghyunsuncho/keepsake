@@ -1,4 +1,4 @@
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
@@ -10,11 +10,11 @@ import { albumMomentIds, deleteAlbum } from '@/db/albums';
 import { notifyChange } from '@/db/changes';
 import { inTransaction } from '@/db/moments';
 import type { AppLanguage } from '@/db/settings';
-import { CloudError, cloudApi, unwrap } from '@/lib/cloud/session';
+import { CloudError, cloudApi, loadSession, unwrap } from '@/lib/cloud/session';
 import { pushChanges } from '@/lib/cloud/sync';
 import { MEDIA_PERMISSIONS } from '@/lib/photos';
 import { ALREADY_SAVING, whileAwake } from '@/lib/keep-awake';
-import { cacheDir } from '@/lib/storage';
+import { cacheDir, cacheGeneration } from '@/lib/storage';
 
 // 공유 앨범 (docs/PLAN.md §0 '공유 앨범', docs/PRICING.md). 가족·친구·파트너가 함께 사진을 담는 안전 앨범이다.
 // 여러 사람이 동시에 고치므로 서버가 기준이고, 화면은 서버에서 바로 읽는다 (안전 사진첩처럼 인터넷이 필요하다).
@@ -79,8 +79,50 @@ export async function refreshSharedItems(db: SQLiteDatabase) {
   });
 }
 
+/**
+ * 공유 앨범 목록. 서버가 기준이라 화면을 열 때마다 받되, 받는 동안 빈 칸 대신 보여 줄 수 있게
+ * 마지막으로 받은 목록을 계정별 캐시 파일에 둔다 (cachedSharedAlbums).
+ */
 export async function listSharedAlbums() {
-  return unwrap(await cloudApi.GET('/shared-albums')).albums;
+  // 받는 사이 다른 계정으로 바꿨으면 이 목록을 새 계정의 캐시로 남기지 않는다.
+  const before = await loadSession();
+  const albums = unwrap(await cloudApi.GET('/shared-albums')).albums;
+  const after = await loadSession();
+  if (before && after?.userId === before.userId) saveSharedAlbumsCache(before.userId, albums);
+  return albums;
+}
+
+// <cache>/shared-list/{user_id}.json. 계정마다 따로 두어 다른 계정으로 로그인하면 이전 계정의 목록을 보여 주지 않는다.
+// 화면을 그릴 때마다 파일을 읽지 않게 메모리에도 둔다 (파일이 없다는 것도). 캐시를 비우면(cacheGeneration) 다시 읽는다.
+const SHARED_LIST_CACHE = 'shared-list';
+let sharedListMemory: { userId: string; generation: number; albums: SharedAlbumSummary[] | undefined } | null = null;
+
+function saveSharedAlbumsCache(userId: string, albums: SharedAlbumSummary[]) {
+  sharedListMemory = { userId, generation: cacheGeneration(), albums };
+  try {
+    new File(cacheDir(SHARED_LIST_CACHE), `${userId}.json`).write(JSON.stringify(albums));
+  } catch {
+    // 캐시라 쓰지 못해도 다음에 서버에서 받으면 된다.
+  }
+}
+
+/** 마지막으로 받은 이 계정의 공유 앨범 목록. 없거나 읽지 못하면 undefined. 화면을 그리는 중에 부르므로 동기로 읽는다. */
+export function cachedSharedAlbums(userId: string): SharedAlbumSummary[] | undefined {
+  const generation = cacheGeneration();
+  if (sharedListMemory?.userId === userId && sharedListMemory.generation === generation) return sharedListMemory.albums;
+  let albums: SharedAlbumSummary[] | undefined;
+  try {
+    // 읽기만 하므로 폴더를 만들지 않는다 (cacheDir는 만든다).
+    const file = new File(Paths.cache, SHARED_LIST_CACHE, `${userId}.json`);
+    if (file.exists) {
+      const parsed: unknown = JSON.parse(file.textSync());
+      if (Array.isArray(parsed)) albums = parsed as SharedAlbumSummary[];
+    }
+  } catch {
+    albums = undefined;
+  }
+  sharedListMemory = { userId, generation, albums };
+  return albums;
 }
 
 /** 목록과 함께 내 남은 용량·앨범 수 한도를 받는다 (만들기·참여 화면). */
@@ -572,6 +614,17 @@ async function saveItems(
 }
 
 const imageDownloads = new Map<string, Promise<string>>();
+
+/** 이미 받아 둔 공유 앨범 사진 (없으면 null). 목록을 다시 그릴 때 빈 표지를 거치지 않고 바로 그리기 위해 동기로 확인한다. */
+export function cachedSharedImageUri(itemId: string, variant: 'display' | 'thumb') {
+  try {
+    // 읽기만 하므로 폴더를 만들지 않는다 (cacheDir는 만든다).
+    const file = new File(Paths.cache, `shared-${variant}`, `${itemId}.jpg`);
+    return file.exists ? file.uri : null;
+  } catch {
+    return null;
+  }
+}
 
 /** 공유 항목의 표시용 사진이나 썸네일을 캐시에 받아 둔다 (안전 사진첩의 cloudImageUri와 같다). */
 export function sharedImageUri(albumId: string, itemId: string, variant: 'display' | 'thumb') {

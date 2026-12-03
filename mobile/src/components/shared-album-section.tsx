@@ -12,8 +12,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useDbQuery } from '@/db/changes';
 import { useTheme } from '@/hooks/use-theme';
-import { CloudError } from '@/lib/cloud/session';
-import { deleteSharedAlbum, listSharedAlbums, RELATIONS, sharedImageUri, type SharedAlbumSummary } from '@/lib/cloud/shared';
+import { CloudError, useCloudSession } from '@/lib/cloud/session';
+import { cachedSharedAlbums, cachedSharedImageUri, deleteSharedAlbum, listSharedAlbums, RELATIONS, sharedImageUri, type SharedAlbumSummary } from '@/lib/cloud/shared';
 import { formatBytes, formatSize } from '@/lib/storage';
 import { photoCount, showAlert, useTranslation } from '@/lib/i18n';
 
@@ -23,7 +23,10 @@ import { photoCount, showAlert, useTranslation } from '@/lib/i18n';
  */
 export function SharedAlbumSection({ canCreate }: { canCreate: boolean }) {
   const theme = useTheme();
-  const { data: albums, error } = useDbQuery(() => listSharedAlbums(), []);
+  const session = useCloudSession();
+  const { data: fetched, error } = useDbQuery(() => listSharedAlbums(), []);
+  // 서버에서 받기 전에는 마지막으로 받은 목록을 먼저 보여 주고, 받으면 바꾼다.
+  const albums = fetched ?? (session ? cachedSharedAlbums(session.userId) : undefined);
 
   // 나만 보는 안전 앨범처럼 만들기·참여는 제목 오른쪽 버튼으로 둔다. 구독하지 않으면 참여만 한다.
   return (
@@ -177,8 +180,12 @@ function SharedAlbumCard({ album }: { album: SharedAlbumSummary }) {
 
 function Cover({ album }: { album: SharedAlbumSummary }) {
   const theme = useTheme();
-  const [uri, setUri] = useState<string | null>(null);
   const design = album.cover_mode === 'design';
+  const [uri, setUri] = useState<string | null>(() =>
+    design || !album.cover_item_id
+      ? null
+      : (cachedSharedImageUri(album.cover_item_id, 'thumb') ?? cachedSharedImageUri(album.cover_item_id, 'display')),
+  );
   useEffect(() => {
     if (design || !album.cover_item_id) return setUri(null);
     let cancelled = false;
