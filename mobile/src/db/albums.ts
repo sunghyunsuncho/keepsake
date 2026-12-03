@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { notifyChange } from '@/db/changes';
+import { batchChanges, notifyChange } from '@/db/changes';
 import { inTransaction, laterThanBefore, listMoments, type Moment } from '@/db/moments';
 import { localDateKey } from '@/lib/dates';
 
@@ -27,10 +27,15 @@ export function isBuiltInAlbum(id: string) {
   return id === ALL_ALBUM_ID || id === CLOUD_ALL_ALBUM_ID;
 }
 
-// 안전 사진첩에 보이는 기록 (moments 별칭 m). 앨범에서 뺐어도 이미 올린 사진은 Cloud에 남아 있으므로 함께 보여준다.
-const IN_CLOUD = `(m.display_uploaded = 1 OR m.original_uploaded = 1 OR EXISTS (
+// 안전 사진첩에 보이는 기록 (moments 별칭 m): 내 안전 앨범에 담긴 기록.
+// 모든 안전 앨범에서 빠진 사진은 다음 동기화가 Cloud에서 지우므로(releaseUnwantedPhotos), 파일이 아직 남아 있어도
+// 지운 즉시 보이지 않게 한다. 공유 앨범에만 담긴 사진은 공유 앨범 용량에서 세고 공유 앨범에서 보므로 여기에는 없다.
+// 안전 앨범이 생기기 전에 올린 사진은 '이전에 보관한 사진' 앨범에 담기기 전까지(adoptPhotosWithoutAlbum) 그대로 보여 준다.
+const IN_CLOUD = `(EXISTS (
   SELECT 1 FROM album_moments cam JOIN albums ca ON ca.id = cam.album_id
-  WHERE cam.moment_id = m.id AND cam.deleted_at IS NULL AND ca.deleted_at IS NULL AND ca.kind = 'cloud'))`;
+  WHERE cam.moment_id = m.id AND cam.deleted_at IS NULL AND ca.deleted_at IS NULL AND ca.kind = 'cloud')
+  OR ((m.display_uploaded = 1 OR m.original_uploaded = 1)
+    AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'cloud_photos_adopted' AND value = 'true')))`;
 
 export type AlbumSummary = {
   id: string;
@@ -388,6 +393,41 @@ export async function deleteAlbum(db: SQLiteDatabase, id: string) {
     );
   });
   notifyChange();
+}
+
+/**
+ * 안전 보관에서 사진을 지운다: 담긴 모든 안전 앨범에서 뺀다. 그러면 다음 동기화가 Cloud의 파일을 지운다
+ * (lib/cloud/photos.ts releaseUnwantedPhotos). 기록(메모·장소)과 기기 사진첩의 원본은 그대로다.
+ * 공유 앨범에 담은 사진은 그 앨범이 같은 파일을 쓰므로 공유 앨범에서 빼기 전까지 남는다.
+ */
+export async function removeFromSafeStorage(db: SQLiteDatabase, momentIds: string[]) {
+  if (momentIds.length === 0) return;
+  const rows = await db.getAllAsync<{ album_id: string; moment_id: string }>(
+    `SELECT am.album_id, am.moment_id FROM album_moments am JOIN albums a ON a.id = am.album_id
+     WHERE am.deleted_at IS NULL AND a.deleted_at IS NULL AND a.kind = 'cloud'
+       AND am.moment_id IN (${momentIds.map(() => '?').join(', ')})`,
+    ...momentIds,
+  );
+  const byAlbum = new Map<string, string[]>();
+  for (const row of rows) {
+    const list = byAlbum.get(row.album_id);
+    if (list) list.push(row.moment_id);
+    else byAlbum.set(row.album_id, [row.moment_id]);
+  }
+  // 앨범마다 빼야 표지로 고른 사진을 뺄 때 표지도 되돌린다. 화면은 앨범마다가 아니라 모아서 다시 읽는다.
+  await batchChanges(async () => {
+    for (const [albumId, remove] of byAlbum) await updateAlbumMoments(db, albumId, { remove });
+  });
+}
+
+/** 이 중 내가 공유 앨범에 담은 기록 (안전 보관에서 지워도 공유 앨범에 남는다) */
+export async function sharedMomentIds(db: SQLiteDatabase, momentIds: string[]) {
+  if (momentIds.length === 0) return new Set<string>();
+  const rows = await db.getAllAsync<{ moment_id: string }>(
+    `SELECT DISTINCT moment_id FROM shared_items WHERE moment_id IN (${momentIds.map(() => '?').join(', ')})`,
+    ...momentIds,
+  );
+  return new Set(rows.map((row) => row.moment_id));
 }
 
 /**

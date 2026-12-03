@@ -21,11 +21,14 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import {
   ALL_ALBUM_ID,
+  CLOUD_ALL_ALBUM_ID,
   getAlbum,
   isBuiltInAlbum,
   listAlbumMoments,
   listCloudAlbumPending,
+  removeFromSafeStorage,
   renameAlbum,
+  sharedMomentIds,
   setAlbumCover,
   setAlbumQuality,
   updateAlbumMoments,
@@ -69,6 +72,7 @@ export default function AlbumScreen() {
   const { gesture: pinch, style: pinchStyle } = usePinchZoom(gallery.stepZoom);
   const isCustom = !isBuiltInAlbum(id);
   const isCloud = album?.kind === 'cloud';
+  const isCloudAll = id === CLOUD_ALL_ALBUM_ID;
   const subscription = useCloudState().account?.subscription;
   const canUpload = subscription?.can_upload ?? false;
   const canDownload = subscription?.can_download ?? false;
@@ -94,8 +98,68 @@ export default function AlbumScreen() {
       if (!next.delete(momentId)) next.add(momentId);
       return next;
     });
+  // 안전 보관한 모든 사진: 고른 사진을 모든 안전 앨범에서 빼고 Cloud에서 지운다.
+  const deleteFromCloud = async (momentIds: string[]) => {
+    if (momentIds.length === 0) return;
+    const sharedIds = await sharedMomentIds(db, momentIds).catch(() => new Set<string>());
+    const shared = sharedIds.size;
+    // 기기 사진첩에 원본이 없는 사진(정리로 지웠거나 다른 기기에서 남긴 기록)은 Cloud 파일이 유일한 사본이다.
+    // 공유 앨범에 담긴 사진은 파일이 남으므로 세지 않는다.
+    const byId = new Map((moments ?? []).map((moment) => [moment.id, moment]));
+    const onlyCopy = momentIds.filter((momentId) => {
+      const moment = byId.get(momentId);
+      return !!moment && (!moment.source_asset_id || moment.source_missing === 1) && !sharedIds.has(momentId);
+    }).length;
+    showAlert(
+      {
+        ko: `사진 ${momentIds.length}장을 안전 보관에서 삭제할까요?`,
+        en: `Delete ${photoCount(language, momentIds.length)} from Secure Storage?`,
+        ja: `写真${momentIds.length}枚を安全保管から削除しますか？`,
+      }[language],
+      [
+        localizeText(language, '담긴 모든 안전 앨범에서 빠지고, Cloud에 보관한 파일도 지워져 되돌릴 수 없어요. 기록(메모·장소)과 기기 사진첩의 원본은 그대로예요.'),
+        shared > 0 &&
+          {
+            ko: `이 중 ${shared}장은 공유 앨범에 담겨 있어요. 여기서는 빠지지만, 공유 앨범에는 빼기 전까지 그대로 남아요.`,
+            en: `${photoCount(language, shared)} of these ${shared === 1 ? 'is' : 'are'} in a shared album. ${shared === 1 ? 'It' : 'They'}’ll disappear from here but stay in the shared album until you remove ${shared === 1 ? 'it' : 'them'} there.`,
+            ja: `このうち${shared}枚は共有アルバムに入っています。ここからは消えますが、共有アルバムには外すまでそのまま残ります。`,
+          }[language],
+        onlyCopy > 0 &&
+          {
+            ko: `이 중 ${onlyCopy}장은 기기 사진첩에 원본이 없어서, 삭제하면 사진 파일이 어디에도 남지 않아요.`,
+            en: `${photoCount(language, onlyCopy)} of these ${onlyCopy === 1 ? 'isn’t' : 'aren’t'} in your device library, so deleting will leave no copy of ${onlyCopy === 1 ? 'it' : 'them'} anywhere.`,
+            ja: `このうち${onlyCopy}枚はデバイスのライブラリにオリジナルがないため、削除すると写真ファイルがどこにも残りません。`,
+          }[language],
+      ].filter(Boolean).join('\n\n'),
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await removeFromSafeStorage(db, momentIds);
+            } catch {
+              showAlert('사진을 삭제하지 못했어요', '잠시 후 다시 시도해 주세요.');
+              return;
+            }
+            setSelectedIds(new Set());
+            setEditing(false);
+            // 목록에서는 바로 빠진다 (IN_CLOUD). 바뀐 기록을 보내고 Cloud의 파일을 지운다 (releaseUnwantedPhotos).
+            // 편집 모드가 바로 닫히도록 기다리지 않고 돌린다.
+            syncCloud(db);
+          },
+        },
+      ],
+    );
+  };
+
   const removeSelected = () => {
     if (selectedIds.size === 0) return;
+    if (isCloudAll) {
+      deleteFromCloud([...selectedIds]);
+      return;
+    }
     showAlert(
       '앨범에서 뺄까요?',
       isCloud
@@ -121,6 +185,9 @@ export default function AlbumScreen() {
     // 제목 없는 Alert는 Android에서 빈 영역이 큰 창으로 뜬다. 다른 메뉴와 같은 아래 시트로 연다.
     showActionSheet(undefined, undefined, [
       { text: '기록 열기', icon: 'create-outline', onPress: () => openMoment(moment) },
+      ...(isCloudAll
+        ? [{ text: '안전 보관에서 삭제', style: 'destructive' as const, icon: 'trash-outline' as const, onPress: () => deleteFromCloud([moment.id]) }]
+        : []),
       { text: '취소', style: 'cancel' },
     ]);
   };
@@ -379,6 +446,16 @@ export default function AlbumScreen() {
           />
           </View>
         )}
+        {isCloudAll && (
+          <View style={styles.albumToolbar}>
+            <AlbumActionButton
+              icon={editing ? 'close' : 'trash-outline'}
+              label={editing ? '삭제 취소' : '삭제'}
+              active={editing}
+              onPress={toggleEditing}
+            />
+          </View>
+        )}
         <SortOrderButton value={order} onChange={(next) => setSetting(db, 'album_sort_order', next)} />
       </View>
       {editing && (
@@ -386,10 +463,19 @@ export default function AlbumScreen() {
           <View style={styles.flex}>
             <ThemedText type="smallBold">{selectionSummary(language, selectedIds.size)}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              {isCloud ? '다른 안전 앨범에 없는 사진은 안전 보관에서 삭제돼요.' : '사진과 기록은 남고, 이 앨범에서만 빠져요.'}
+              {isCloudAll
+                ? '모든 안전 앨범에서 빠지고 Cloud에서도 지워져요.'
+                : isCloud
+                  ? '다른 안전 앨범에 없는 사진은 안전 보관에서 삭제돼요.'
+                  : '사진과 기록은 남고, 이 앨범에서만 빠져요.'}
             </ThemedText>
           </View>
-          <Button label="앨범에서 빼기" variant="danger" disabled={selectedIds.size === 0} onPress={removeSelected} />
+          <Button
+            label={isCloudAll ? '삭제' : '앨범에서 빼기'}
+            variant="danger"
+            disabled={selectedIds.size === 0}
+            onPress={removeSelected}
+          />
         </View>
       )}
       <GestureDetector gesture={pinch}>
