@@ -33,6 +33,7 @@ import { SharedStoryCard } from '@/components/shared-story-card';
 import { HeaderButton } from '@/components/stack-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { confirmDeleteSharedAlbum } from '@/components/shared-album-section';
 import { Spacing } from '@/constants/theme';
 import { useDbQuery } from '@/db/changes';
 import { DEFAULT_SETTINGS, getSettings, setSetting } from '@/db/settings';
@@ -327,6 +328,12 @@ export default function SharedAlbumScreen() {
         ? [
             { text: '표지 바꾸기', icon: 'image-outline' as const, onPress: () => setChoosingCover(true) },
             { text: '이름 바꾸기', icon: 'pencil-outline' as const, onPress: () => setRenaming(true) },
+            {
+              text: '앨범 지우기',
+              style: 'destructive' as const,
+              icon: 'trash-outline' as const,
+              onPress: () => confirmDeleteSharedAlbum(id, () => router.dismissTo('/cloud-library')),
+            },
           ]
         : []),
       { text: '취소', style: 'cancel' },

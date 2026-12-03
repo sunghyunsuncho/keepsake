@@ -5,7 +5,9 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { showActionSheet } from '@/components/action-sheet';
 import { AdBanner, TAB_AD_MAX_HEIGHT } from '@/components/ad-banner';
+import { confirmDeleteAlbum } from '@/components/album-controls';
 import { AlbumSectionHeader, MomentsRowCard } from '@/components/album-shelf';
 import { Button } from '@/components/button';
 import { CreatedAlbumCard } from '@/components/created-album-card';
@@ -208,6 +210,19 @@ function CloudAlbums() {
                 key={album.id}
                 album={album}
                 source="cloud"
+                // 앨범을 열지 않고도 지울 수 있게 꾹 누르면 메뉴를 연다 (앨범 화면의 ⋯ 메뉴에도 있다).
+                onLongPress={() =>
+                  showActionSheet(album.title, undefined, [
+                    {
+                      text: '앨범 지우기',
+                      style: 'destructive',
+                      icon: 'trash-outline',
+                      onPress: () => confirmDeleteAlbum(db, album.id, true),
+                    },
+                    { text: '취소', style: 'cancel' },
+                  ])
+                }
+                accessibilityHint={localizeText(language, '꾹 누르면 앨범을 지울 수 있어요')}
                 accessibilityDetail={cloudAlbumBadgeTexts(album, pending?.get(album.id) ?? 0, language).join(', ')}>
                 <CloudAlbumBadges album={album} pending={pending?.get(album.id) ?? 0} />
               </CreatedAlbumCard>

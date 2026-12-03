@@ -13,6 +13,7 @@ import { SettingsCard, SettingsSwitchRow } from '@/components/settings-list';
 import { chooseReportReason, confirmBlock, unblock } from '@/components/report-block';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { confirmDeleteSharedAlbum } from '@/components/shared-album-section';
 import { Spacing } from '@/constants/theme';
 import { ALBUM_TITLE_MAX, type PhotoQuality } from '@/db/albums';
 import { useDbQuery } from '@/db/changes';
@@ -22,7 +23,6 @@ import { registerPushToken } from '@/lib/cloud/push';
 import { CloudError } from '@/lib/cloud/session';
 import {
   createInvite,
-  deleteSharedAlbum,
   DISPLAY_NAME_MAX,
   getSharedAlbum,
   inviteMessage,
@@ -535,22 +535,7 @@ function AlbumSettingsSection({ album }: { album: SharedAlbumDetail }) {
 function LeaveSection({ album }: { album: SharedAlbumDetail }) {
   const me = album.members.find((member) => member.is_me);
 
-  const remove = () =>
-    showAlert('공유 앨범을 지울까요?', '구성원 모두에게서 앨범이 사라져요. 각자의 기록과 다른 앨범의 사진은 그대로예요.', [
-      { text: '취소', style: 'cancel' },
-      {
-        text: '지우기',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteSharedAlbum(album.id);
-            router.dismissTo('/cloud-library');
-          } catch (e) {
-            failed('앨범을 지우지 못했어요', e);
-          }
-        },
-      },
-    ]);
+  const remove = () => confirmDeleteSharedAlbum(album.id, () => router.dismissTo('/cloud-library'));
 
   return (
     <View style={styles.section}>

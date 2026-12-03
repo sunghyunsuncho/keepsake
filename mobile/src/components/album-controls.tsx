@@ -1,13 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { deleteAlbum } from '@/db/albums';
 import { ALBUM_ZOOMS, type AlbumSortOrder, type AlbumZoom } from '@/db/settings';
 import { useTheme } from '@/hooks/use-theme';
-import { localizeText, useTranslation } from '@/lib/i18n';
+import { localizeText, showAlert, useTranslation } from '@/lib/i18n';
 
 // 앨범 화면(내 앨범·공유 앨범)이 함께 쓰는 단계 버튼, 정렬, 추가·빼기 버튼.
 
@@ -77,6 +79,27 @@ export function SortOrderButton({ value, onChange }: { value: AlbumSortOrder; on
       <Ionicons name="swap-vertical" size={16} color={theme.accent} />
       <ThemedText type="smallBold" style={{ color: theme.accent }}>{value === 'newest' ? '최신순' : '오래된순'}</ThemedText>
     </Pressable>
+  );
+}
+
+/** 앨범을 지울지 묻고 지운다. 앨범 화면의 메뉴와 안전 사진첩의 앨범 카드(꾹 누르기)가 함께 쓴다. */
+export function confirmDeleteAlbum(db: SQLiteDatabase, id: string, isCloud: boolean, onDeleted?: () => void) {
+  showAlert(
+    '앨범을 지울까요?',
+    isCloud
+      ? '다른 안전 앨범에 없는 사진은 안전 보관에서 삭제돼요. 기록과 기기 사진첩의 원본은 그대로예요.'
+      : '앨범만 지워지고, 들어 있던 기록은 그대로 남아요.',
+    [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '지우기',
+        style: 'destructive',
+        onPress: () => {
+          onDeleted?.();
+          deleteAlbum(db, id);
+        },
+      },
+    ],
   );
 }
 

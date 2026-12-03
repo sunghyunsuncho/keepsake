@@ -17,6 +17,8 @@ export function CreatedAlbumCard({
   source,
   children,
   accessibilityDetail,
+  onLongPress,
+  accessibilityHint,
 }: {
   album: AlbumSummary;
   /** 'cloud'면 앨범 화면에서 안전 사진첩으로 돌아간다. */
@@ -25,12 +27,17 @@ export function CreatedAlbumCard({
   children?: ReactNode;
   /** children의 내용을 글로 (카드의 접근성 이름에 붙인다. 카드는 이름을 직접 주므로 children을 읽지 않는다) */
   accessibilityDetail?: string;
+  /** 꾹 눌렀을 때 (안전 앨범의 메뉴) */
+  onLongPress?: () => void;
+  accessibilityHint?: string;
 }) {
   const theme = useTheme();
   const { language } = useTranslation();
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/albums/[id]', params: source ? { id: album.id, source } : { id: album.id } })}
+      onLongPress={onLongPress}
+      accessibilityHint={accessibilityHint}
       accessibilityRole="button"
       // 아이콘 글꼴 글자가 이름에 섞이지 않게 글만으로 이름을 준다.
       accessibilityLabel={[

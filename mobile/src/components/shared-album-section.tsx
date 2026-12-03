@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { showActionSheet } from '@/components/action-sheet';
 import { AlbumSectionHeader } from '@/components/album-shelf';
 import { EmojiCover, EmptyCover, SPRING_COVER_PHOTO, SpringCover } from '@/components/created-album-card';
 import { PhotoQualityBadge } from '@/components/photo-quality';
@@ -11,9 +12,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useDbQuery } from '@/db/changes';
 import { useTheme } from '@/hooks/use-theme';
-import { listSharedAlbums, RELATIONS, sharedImageUri, type SharedAlbumSummary } from '@/lib/cloud/shared';
+import { CloudError } from '@/lib/cloud/session';
+import { deleteSharedAlbum, listSharedAlbums, RELATIONS, sharedImageUri, type SharedAlbumSummary } from '@/lib/cloud/shared';
 import { formatBytes, formatSize } from '@/lib/storage';
-import { photoCount, useTranslation } from '@/lib/i18n';
+import { photoCount, showAlert, useTranslation } from '@/lib/i18n';
 
 /**
  * 안전 사진첩의 공유 앨범 목록. 나 혼자 쓰는 안전 앨범 아래에 둔다.
@@ -84,14 +86,57 @@ export function SharedAlbumJoinPrompt() {
   );
 }
 
+/**
+ * 공유 앨범을 지울지 묻고 지운다 (관리자만, 서버도 관리자만 허락한다). 구성원 모두에게서 사라진다.
+ * 공유 앨범 화면의 메뉴, 앨범 관리 화면, 목록의 카드(꾹 누르기)가 함께 쓴다.
+ */
+export function confirmDeleteSharedAlbum(albumId: string, onDeleted?: () => void) {
+  showAlert('공유 앨범을 지울까요?', '구성원 모두에게서 앨범이 사라져요. 각자의 기록과 다른 앨범의 사진은 그대로예요.', [
+    { text: '취소', style: 'cancel' },
+    {
+      text: '지우기',
+      style: 'destructive',
+      onPress: async () => {
+        try {
+          await deleteSharedAlbum(albumId);
+          onDeleted?.();
+        } catch (e) {
+          showAlert(
+            '앨범을 지우지 못했어요',
+            e instanceof CloudError && e.status === 403 ? '이 작업은 관리자만 할 수 있어요.' : '잠시 후 다시 시도해 주세요.',
+          );
+        }
+      },
+    },
+  ]);
+}
+
 /** 나만 보는 안전 앨범과 같은 스프링 표지에, 책등만 네이비로 구분한다. */
 function SharedAlbumCard({ album }: { album: SharedAlbumSummary }) {
   const theme = useTheme();
   const { language } = useTranslation();
   const relation = RELATIONS[album.relation];
+  const manage = () => router.push({ pathname: '/shared-albums/[id]/members', params: { id: album.id } });
+  // 꾹 누르면 앨범을 열지 않고 관리하거나 지운다. 지우기는 관리자만, 나가기는 앨범 관리에서 한다.
+  const showMenu = () =>
+    showActionSheet(album.title, undefined, [
+      { text: '구성원과 앨범 관리', icon: 'people-outline', onPress: manage },
+      ...(album.role === 'admin'
+        ? [
+            {
+              text: '앨범 지우기',
+              style: 'destructive' as const,
+              icon: 'trash-outline' as const,
+              onPress: () => confirmDeleteSharedAlbum(album.id),
+            },
+          ]
+        : []),
+      { text: '취소', style: 'cancel' },
+    ]);
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/shared-albums/[id]', params: { id: album.id } })}
+      onLongPress={showMenu}
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.card,

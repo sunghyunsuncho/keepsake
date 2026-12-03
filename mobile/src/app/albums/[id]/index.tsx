@@ -9,7 +9,7 @@ import Animated from 'react-native-reanimated';
 
 import { AlbumNameSheet } from '@/components/album-name-sheet';
 import { AlbumCoverSheet } from '@/components/album-cover-sheet';
-import { AlbumActionButton, SortOrderButton, usePinchZoom, ZoomBar } from '@/components/album-controls';
+import { AlbumActionButton, confirmDeleteAlbum, SortOrderButton, usePinchZoom, ZoomBar } from '@/components/album-controls';
 import { showActionSheet } from '@/components/action-sheet';
 import { Button } from '@/components/button';
 import { BackButton, HeaderButton } from '@/components/stack-header';
@@ -21,7 +21,6 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import {
   ALL_ALBUM_ID,
-  deleteAlbum,
   getAlbum,
   isBuiltInAlbum,
   listAlbumMoments,
@@ -252,24 +251,7 @@ export default function AlbumScreen() {
         text: '앨범 지우기',
         style: 'destructive',
         icon: 'trash-outline',
-        onPress: () =>
-          showAlert(
-            '앨범을 지울까요?',
-            isCloud
-              ? '다른 안전 앨범에 없는 사진은 안전 보관에서 삭제돼요. 기록과 기기 사진첩의 원본은 그대로예요.'
-              : '앨범만 지워지고, 들어 있던 기록은 그대로 남아요.',
-            [
-            { text: '취소', style: 'cancel' },
-            {
-              text: '지우기',
-              style: 'destructive',
-              onPress: () => {
-                router.back();
-                deleteAlbum(db, id);
-              },
-            },
-          ],
-          ),
+        onPress: () => confirmDeleteAlbum(db, id, isCloud, () => router.back()),
       },
       { text: '취소', style: 'cancel' },
     ]);
