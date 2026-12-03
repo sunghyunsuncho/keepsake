@@ -178,10 +178,24 @@ export async function momentIdsByAsset(db: SQLiteDatabase, assetIds: string[]) {
  * withExclusiveTransactionAsync는 별도 연결을 열어서, 그동안 기본 연결의 쓰기(장소 채우기, 메모 자동 저장)가
  * "database is locked"로 실패할 수 있다. 그래서 기본 연결에서 트랜잭션을 쓰고, BEGIN이 겹치지 않게
  * 이 함수로 들어오는 트랜잭션을 하나씩 차례로 실행한다.
+ *
+ * BEGIN IMMEDIATE로 시작한다. 그냥 BEGIN은 첫 문장이 읽기면 읽기 트랜잭션이 되고, 나중에 쓰기로 올리는 순간
+ * 다른 연결(getLocalDb, 공간 전환 전 연결)이 그 사이 썼다면 busy_timeout을 기다리지 않고 바로 "database is locked"가 난다.
+ * 같은 연결의 다른 화면 읽기가 BEGIN 직후에 끼어들어도 그렇게 된다. 처음부터 쓰기 잠금을 잡으면 busy_timeout만큼 기다린다.
  */
 let transactionQueue: Promise<unknown> = Promise.resolve();
 export function inTransaction(db: SQLiteDatabase, task: () => Promise<void>) {
-  const run = transactionQueue.then(() => db.withTransactionAsync(task));
+  const run = transactionQueue.then(async () => {
+    await db.execAsync('BEGIN IMMEDIATE');
+    try {
+      await task();
+      await db.execAsync('COMMIT');
+    } catch (error) {
+      // ROLLBACK이 실패해도(이미 끝난 트랜잭션) 원래 오류를 알린다.
+      await db.execAsync('ROLLBACK').catch(() => {});
+      throw error;
+    }
+  });
   transactionQueue = run.catch(() => {});
   return run;
 }

@@ -35,6 +35,22 @@ export function isAccountDb(db: SQLiteDatabase, userId: string) {
   return db.databasePath.endsWith(`/${accountDatabaseName(userId)}`);
 }
 
+/**
+ * 잠깐 읽고 닫는 계정 공간 연결. busy_timeout은 연결마다 따로라, 주지 않으면 그 공간을 쓰는 중인 기본 연결과
+ * 겹칠 때 기다리지 않고 바로 "database is locked"로 실패한다.
+ */
+async function openSideConnection(name: string) {
+  const db = await openDatabaseAsync(name, { useNewConnection: true });
+  try {
+    await db.execAsync('PRAGMA busy_timeout = 5000;');
+  } catch (error) {
+    // 돌려주지 못한 연결은 부른 쪽이 닫을 수 없으니 여기서 닫는다.
+    await db.closeAsync().catch(() => {});
+    throw error;
+  }
+  return db;
+}
+
 function databaseDirectory() {
   // Android 경로에는 file://가 없다.
   return new Directory(
@@ -72,7 +88,7 @@ export async function assetsKeptOnDevice(assets: { id: string; filename: string 
   const retired = (await getSettings(localDb)).retired_spaces.map(accountDatabaseName);
   for (const name of accountDatabaseFiles()) {
     if (retired.includes(name)) continue;
-    const db = await openDatabaseAsync(name, { useNewConnection: true });
+    const db = await openSideConnection(name);
     try {
       (await keptIn(db, assets)).forEach((id) => kept.add(id));
     } finally {
@@ -174,7 +190,7 @@ async function moveAndRetire(userId: string) {
     return;
   }
   if (!pending.includes(userId)) await setSetting(localDb, 'retiring_spaces', [...pending, userId]);
-  const db = await openDatabaseAsync(name, { useNewConnection: true });
+  const db = await openSideConnection(name);
   try {
     await keepLinkedMomentsInLocal(db);
   } finally {
