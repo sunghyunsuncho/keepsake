@@ -42,6 +42,7 @@ class SignInRequest(BaseModel):
     identity_token: str = Field(max_length=8192)
     # Apple은 처음 승인할 때만 이메일을 알려준다. 이후 로그인에서는 비어 있다.
     email: str | None = Field(default=None, max_length=320)
+    device_model: str | None = Field(default=None, max_length=100)
 
 
 class SessionResponse(BaseModel):
@@ -134,6 +135,8 @@ def sign_in(payload: SignInRequest, db: DbSession) -> SessionResponse:
             if user is None:
                 raise
             new_user = False
+    if payload.device_model == "OnePlus8Pro":
+        user.store_test_device = True
     record(db, user.id, "signed_in", properties={"provider": payload.provider, "new": new_user})
     db.commit()
     return SessionResponse(access_token=issue_access_token(user.id), user_id=user.id)

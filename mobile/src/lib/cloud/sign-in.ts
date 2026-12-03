@@ -80,7 +80,7 @@ export async function signInWithGoogle() {
 async function exchange({ provider, identityToken, email }: Credential) {
   const session = unwrap(
     await cloudApi.POST('/auth/sign-in', {
-      body: { provider, identity_token: identityToken, email },
+      body: { provider, identity_token: identityToken, email, device_model: Platform.OS === 'android' ? Platform.constants.Model : null },
     }),
   );
   await saveSession({ accessToken: session.access_token, userId: session.user_id });

@@ -37,6 +37,8 @@ class User(Base):
     # 클라우드 데이터를 지울 때마다(유예 만료) 올린다. 값이 바뀌면 기기는 계정 공간을 비운다.
     # 그대로 두면 재구독해도 기기는 이미 올렸다고 여긴다.
     data_generation: Mapped[int] = mapped_column(Integer, default=0)
+    # Play 사전 출시 기기로 접속한 이력은 이벤트 보관 기간이 지나도 유지한다.
+    store_test_device: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class AppVersionSettings(Base):

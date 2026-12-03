@@ -48,21 +48,6 @@ LIST_LIMIT = 200
 # 요금제 이름: 결제 없이 그 요금제를 무상 제공한다.
 Access = Literal["default", "cloud_10gb", "cloud_100gb"]
 
-# 실제 고객 계정을 추측해 숨기지 않도록, 공개적으로 테스트용인 도메인과 테스트 계정에서 널리
-# 쓰는 local-part 표식만 제외한다. Apple의 이메일 가리기 주소와 이메일 없는 계정은 유지한다.
-_TEST_EMAIL_PATTERNS = (
-    *(
-        f"{name}{suffix}@%"
-        for name in ("test", "tester", "testing", "qa", "demo", "dev")
-        for suffix in ("", "+%", ".%", "\\_%", "-%")
-    ),
-    "%@example.com",
-    "%@example.org",
-    "%@example.net",
-    "%@test.invalid",
-)
-
-
 def _enabled() -> str:
     token = (get_settings().admin_token or "").strip()
     if not token:
@@ -165,10 +150,10 @@ def list_users(db: DbSession, q: str = "") -> AdminUserList:
     # 기본 회원 화면·통계에는 스토어/인증사 테스트 계정으로 보이는 주소를 넣지 않는다.
     # 검색은 운영자가 특정 계정을 확인하는 명시적 동작이므로 결과를 숨기지 않는다.
     if not q.strip():
-        looks_like_test = or_(
-            *(User.email.ilike(pattern, escape="\\") for pattern in _TEST_EMAIL_PATTERNS)
+        query = query.where(
+            User.store_test_device.is_(False),
+            or_(User.email.is_(None), ~User.email.ilike("%@cloudtestlabaccounts.com")),
         )
-        query = query.where(or_(User.email.is_(None), ~looks_like_test))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.execute(query.limit(LIST_LIMIT)).all()
     providers: dict[str, list[str]] = {}

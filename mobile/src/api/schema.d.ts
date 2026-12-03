@@ -1052,6 +1052,8 @@ export interface components {
             platform?: ("ios" | "android") | null;
             /** App Version */
             app_version?: string | null;
+            /** Device Model */
+            device_model?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1479,6 +1481,8 @@ export interface components {
             identity_token: string;
             /** Email */
             email?: string | null;
+            /** Device Model */
+            device_model?: string | null;
         };
         /** StorageUsage */
         StorageUsage: {

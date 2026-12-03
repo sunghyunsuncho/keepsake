@@ -24,6 +24,7 @@ export function trackEvent(eventType: EventType, properties?: Properties, entity
           properties: properties ?? null,
           platform,
           app_version: Application.nativeApplicationVersion,
+          device_model: Platform.OS === 'android' ? Platform.constants.Model : null,
         },
       });
     })

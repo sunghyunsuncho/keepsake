@@ -27,6 +27,7 @@ class EventRequest(BaseModel):
     properties: dict[str, int | float | bool | str | None] | None = None
     platform: Literal["ios", "android"] | None = None
     app_version: str | None = Field(default=None, max_length=32)
+    device_model: str | None = Field(default=None, max_length=100)
 
     @field_validator("properties")
     @classmethod
@@ -63,6 +64,8 @@ def log_event(payload: EventRequest, user: CurrentUser, db: DbSession) -> None:
     )
     if recent is not None and recent >= EVENTS_PER_MINUTE:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too many events")
+    if payload.platform == "android" and payload.device_model == "OnePlus8Pro":
+        user.store_test_device = True
     record(
         db,
         user.id,

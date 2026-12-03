@@ -138,8 +138,8 @@ def test_admin_hides_test_accounts_unless_an_operator_searches_for_one(client, d
     monkeypatch.setattr(get_settings(), "admin_token", ADMIN_TOKEN)
     test_id, _ = sign_in(client, "test-account")
     customer_id, _ = sign_in(client, "customer-account")
-    db.get(User, test_id).email = "tester+play@gmail.com"  # type: ignore[union-attr]
-    db.get(User, customer_id).email = "person@gmail.com"  # type: ignore[union-attr]
+    db.get(User, test_id).email = "robot@cloudtestlabaccounts.com"  # type: ignore[union-attr]
+    db.get(User, customer_id).email = "tester+play@gmail.com"  # type: ignore[union-attr]
     db.commit()
 
     listed = client.get("/admin/api/users", headers=ADMIN).json()
@@ -147,5 +147,15 @@ def test_admin_hides_test_accounts_unless_an_operator_searches_for_one(client, d
     assert test_id not in listed_ids
     assert customer_id in listed_ids
 
-    searched = client.get("/admin/api/users", headers=ADMIN, params={"q": "tester+play"}).json()
+    searched = client.get(
+        "/admin/api/users", headers=ADMIN, params={"q": "robot@cloudtestlab"}
+    ).json()
     assert [user["id"] for user in searched["users"]] == [test_id]
+
+    client.post(
+        "/events",
+        headers=sign_in(client, "customer-account")[1],
+        json={"event_type": "app_open", "platform": "android", "device_model": "OnePlus8Pro"},
+    )
+    listed = client.get("/admin/api/users", headers=ADMIN).json()
+    assert customer_id not in {user["id"] for user in listed["users"]}
