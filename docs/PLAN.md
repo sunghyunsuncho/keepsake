@@ -335,7 +335,7 @@ class UserEvent:      id, user_id, event_type, entity_ref, properties, platform,
 
 ### 공유 앨범 (2026-11-08, Phase 4에서 앞당김)
 
-가족처럼 여러 사람이 하나의 앨범에 사진을 담고, 물리 앨범을 돌려 보듯 함께 보는 경험을 만든다. 개인 기록을 먼저 고르는 흐름은 유지하고, 공유 앨범에는 각자 남긴 기록에서 골라 담는다 (§0 '공유 앨범'). 용량·개수 규칙은 [PRICING.md](PRICING.md) §3.
+가족처럼 여러 사람이 하나의 앨범에 사진을 담고, 물리 앨범을 돌려 보듯 함께 보는 경험을 만든다. 개인 기록을 먼저 고르는 흐름은 유지하고, 공유 앨범에는 각자 남긴 기록에서 골라 담는다 ('나의 순간들' 전체나 내가 만든 앨범 하나에서 고른다, §0 '공유 앨범'). 용량·개수 규칙은 [PRICING.md](PRICING.md) §3.
 
 - 서버 (`backend/app/api/shared_albums.py`, `app/shared.py`, `app/plans.py`): `shared_albums`(이름·관계·화질·항목 번호·`owner_id`·`extra_bytes`), `shared_album_members`(`role`: `admin`|`member`, 앨범별 `display_name`, `allocated_bytes`), `shared_album_invites`(앨범당 코드 하나, 7일), `shared_album_items`(`author_id`+`moment_id`로 올린 사람의 기록을 가리키고, 담을 때 촬영 정보를 옮겨 둠). 모든 권한은 서버가 확인하고, 구성원이 아니면 404로 앨범이 있는지도 알리지 않는다.
 - 파일과 용량: 올린 사람의 `cloud_objects`를 그대로 쓴다 (R2 복사·이동 없음). 앨범 화질에 필요한 파일은 앨범 사용량이고 올린 사람의 개인 사용량에서 뺀다. 개인 용량 = 개인 사용량 + 나눠 준 할당 ≤ 요금제 용량. `POST /uploads`는 공유 앨범이 쓰는 파일이면 그 앨범 용량에서 확인하고(구독하지 않은 구성원도 올림), 아니면 개인 용량에서 확인한다. 앨범이 쓰는 파일은 `POST /photos/delete`·기록 삭제·유예 만료 정리에서도 지우지 않는다. 다른 구성원은 `GET /shared-albums/{id}/items/{item_id}/photo`로 서명 URL을 받는다.

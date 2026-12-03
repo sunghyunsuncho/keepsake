@@ -130,6 +130,23 @@ type AlbumRow = {
   source_album_id: string | null;
 };
 
+export type AlbumChoice = { id: string; title: string; kind: AlbumKind; count: number };
+
+/**
+ * 사진을 고를 범위로 쓸 앨범: 내가 만든 기기 앨범, 그다음 안전 앨범 (각각 만든 순서). 빈 앨범은 뺀다.
+ * 공유 앨범에 담을 때 '나의 순간들' 전체 대신 앨범 하나에서 고르게 한다.
+ */
+export async function listAlbumChoices(db: SQLiteDatabase): Promise<AlbumChoice[]> {
+  return db.getAllAsync<AlbumChoice>(
+    `SELECT a.id, a.title, a.kind, COUNT(m.id) AS count
+     FROM albums a JOIN album_moments am ON am.album_id = a.id AND am.deleted_at IS NULL
+     JOIN moments m ON m.id = am.moment_id AND m.deleted_at IS NULL
+     WHERE a.deleted_at IS NULL
+     GROUP BY a.id
+     ORDER BY CASE a.kind WHEN 'custom' THEN 0 ELSE 1 END, a.created_at`,
+  );
+}
+
 /** 사용자가 만든 앨범 (만든 순서). 기본은 기기 앨범, kind 'cloud'면 안전 앨범. */
 export function listCustomAlbums(db: SQLiteDatabase, kind: AlbumKind = 'custom') {
   return db

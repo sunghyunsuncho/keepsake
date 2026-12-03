@@ -593,6 +593,10 @@ const legacyText: Record<string, { en: string; ja: string }> = {
   '표지로 쓸 사진 고르기': { en: 'Choose a cover photo', ja: '表紙にする写真を選ぶ' },
   '앨범 표지로 돌아가기': { en: 'Back to album cover', ja: 'アルバムの表紙に戻る' },
   '이 사진을 표지로': { en: 'Use this photo as the cover', ja: 'この写真を表紙にする' },
+  '사진을 고를 앨범': { en: 'Album to choose from', ja: '写真を選ぶアルバム' },
+  '안전 앨범이에요': { en: 'Secure album', ja: 'セキュアアルバム' },
+  '이 앨범 고르기 풀기': { en: 'Deselect this album', ja: 'このアルバムの選択を解除' },
+  '이 앨범에는 사진이 없어요.': { en: 'There are no photos in this album.', ja: 'このアルバムには写真がありません。' },
   '꾹 누르면 앨범을 지울 수 있어요': { en: 'Touch and hold to delete the album', ja: '長押しするとアルバムを削除できます' },
 };
 

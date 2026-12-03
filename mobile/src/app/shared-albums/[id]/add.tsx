@@ -8,6 +8,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 
 import { usePinchZoom, ZoomBar } from '@/components/album-controls';
+import { AlbumSourceChips } from '@/components/album-source-chips';
 import { GalleryHeader, TileRow } from '@/components/gallery';
 import { MomentPhoto } from '@/components/moment-photo';
 import { PHOTO_QUALITY, QualityChoice, QualityTileBadge } from '@/components/photo-quality';
@@ -15,7 +16,7 @@ import { CloseButton } from '@/components/stack-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import type { PhotoQuality } from '@/db/albums';
+import { listAlbumChoices, listAlbumMoments, type PhotoQuality } from '@/db/albums';
 import { useDbQuery } from '@/db/changes';
 import { listMoments, type Moment } from '@/db/moments';
 import { useTheme } from '@/hooks/use-theme';
@@ -24,7 +25,7 @@ import { syncCloud } from '@/lib/cloud/engine';
 import { CloudError } from '@/lib/cloud/session';
 import { addToSharedAlbum, getSharedAlbum, mySharedQualities } from '@/lib/cloud/shared';
 import { formatBytes, formatSize } from '@/lib/storage';
-import { localizeText, showAlert, useTranslation } from '@/lib/i18n';
+import { localizeText, photoCount, showAlert, useTranslation } from '@/lib/i18n';
 
 // 공유 앨범에 내 기록을 담는다. 이미 담은 사진은 체크된 채로 보이고, 빼기는 앨범 화면에서 한다.
 // 이미 안전 보관한 파일은 다시 올리지 않고, 없는 파일은 다음 동기화에서 고른 화질(기본은 앨범 화질)로 올린다.
@@ -39,7 +40,17 @@ export default function SharedAlbumAddScreen() {
   const theme = useTheme();
   const { language } = useTranslation();
   const { data: album } = useDbQuery(() => getSharedAlbum(id), [id]);
-  const { data: moments } = useDbQuery(() => listMoments(db), [db]);
+  // 고를 범위: null이면 나의 순간들 전체, 아니면 내가 만든 앨범 하나.
+  const [chosenSource, setSource] = useState<string | null>(null);
+  const { data: albums } = useDbQuery(() => listAlbumChoices(db), [db]);
+  // 고른 앨범이 지워졌거나 비었으면(목록에서 빠짐) 전체로 돌아간다.
+  const source = chosenSource && albums && !albums.some((choice) => choice.id === chosenSource) ? null : chosenSource;
+  // 범위를 바꾸면 새로 읽기 전까지 이전 범위의 목록이 남아 있다. 그 목록으로 '모두 고르기'를 하지 않게 범위가 맞을 때만 쓴다.
+  const { data: loaded } = useDbQuery(
+    async () => ({ source, moments: await (source ? listAlbumMoments(db, source) : listMoments(db)) }),
+    [db, source],
+  );
+  const moments = loaded?.source === source ? loaded.moments : undefined;
   // 이미 담은 사진과 그 화질
   const { data: already } = useDbQuery(() => mySharedQualities(db, id), [db, id]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -59,6 +70,19 @@ export default function SharedAlbumAddScreen() {
       return next;
     });
   };
+
+  // 앨범에서 고를 때는 그 앨범의 사진을 한 번에 고른다 (이미 담은 사진은 빼고). 모두 골랐으면 모두 푼다.
+  const addable = source && moments ? moments.filter((moment) => !already?.has(moment.id)) : [];
+  const allPicked = addable.length > 0 && addable.every((moment) => picked.has(moment.id));
+  const toggleAll = () =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      for (const moment of addable) {
+        if (allPicked) next.delete(moment.id);
+        else next.add(moment.id);
+      }
+      return next;
+    });
 
   // 체크한 사진이 이 앨범에서 어떤 화질로 보관될지 (구성원 모두에게 같다).
   const renderTile = (moment: Moment, style: ImageStyle) => {
@@ -109,9 +133,21 @@ export default function SharedAlbumAddScreen() {
             ),
         }}
       />
+      {/* 내가 만든 앨범이 있을 때만 고를 범위를 보여 준다. 다른 앨범으로 바꿔도 고른 사진은 그대로 남는다. */}
+      {albums && albums.length > 0 && (
+        <View style={styles.sources}>
+          <AlbumSourceChips albums={albums} value={source} onChange={setSource} />
+        </View>
+      )}
       {!moments || !already ? (
         <ThemedView style={styles.centered}>
           <ActivityIndicator />
+        </ThemedView>
+      ) : moments.length === 0 && source ? (
+        <ThemedView style={styles.centered}>
+          <ThemedText themeColor="textSecondary" style={styles.center}>
+            이 앨범에는 사진이 없어요.
+          </ThemedText>
         </ThemedView>
       ) : moments.length === 0 ? (
         <ThemedView style={styles.centered}>
@@ -141,6 +177,19 @@ export default function SharedAlbumAddScreen() {
             <View style={styles.quality}>
               <QualityChoice albumQuality={album.photo_quality} value={quality} onChange={setQuality} />
             </View>
+          )}
+          {source && addable.length > 0 && (
+            <Pressable onPress={toggleAll} hitSlop={8} accessibilityRole="button" style={styles.selectAll}>
+              <ThemedText type="smallBold" style={{ color: theme.accent }} localize={false}>
+                {allPicked
+                  ? localizeText(language, '이 앨범 고르기 풀기')
+                  : {
+                      ko: `이 앨범 사진 모두 고르기 (${addable.length}장)`,
+                      en: `Select all in this album (${photoCount(language, addable.length)})`,
+                      ja: `このアルバムの写真をすべて選ぶ（${addable.length}枚）`,
+                    }[language]}
+              </ThemedText>
+            </Pressable>
           )}
           <ZoomBar value={gallery.zoom} onChange={gallery.changeZoom} zooms={PICK_ZOOMS} />
           <GestureDetector gesture={pinch}>
@@ -181,4 +230,6 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   guide: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   quality: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  sources: { paddingTop: Spacing.two },
+  selectAll: { alignSelf: 'flex-start', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
 });
