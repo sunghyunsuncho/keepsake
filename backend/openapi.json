@@ -2304,6 +2304,53 @@
           }
         ]
       }
+    },
+    "/app-version": {
+      "get": {
+        "tags": [
+          "app"
+        ],
+        "summary": "App Version",
+        "description": "로그인 전에도 현재 플랫폼의 강제 업데이트 기준을 읽는다.",
+        "operationId": "app_app_version",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ios",
+                "android"
+              ],
+              "type": "string",
+              "title": "Platform"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2454,6 +2501,26 @@
           "cleanup_after"
         ],
         "title": "AlbumStorage"
+      },
+      "AppVersionResponse": {
+        "properties": {
+          "minimum_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "minimum_version"
+        ],
+        "title": "AppVersionResponse"
       },
       "BlockList": {
         "properties": {

@@ -39,6 +39,22 @@ class User(Base):
     data_generation: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class AppVersionSettings(Base):
+    """스토어에 배포된 앱이 읽는 최소 지원 버전.
+
+    단일 행(id=1)만 쓴다. 설정이 아직 없거나 한 플랫폼 값이 비어 있으면 그 플랫폼은
+    강제 업데이트를 하지 않는다.
+    """
+
+    __tablename__ = "app_version_settings"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    minimum_ios_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    minimum_android_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
 class AuthIdentity(Base):
     __tablename__ = "auth_identities"
     __table_args__ = (UniqueConstraint("provider", "subject", name="uq_identity_provider_subject"),)

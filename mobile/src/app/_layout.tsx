@@ -16,6 +16,7 @@ import { NotificationInbox } from '@/components/notification-inbox';
 import { NotificationLinks } from '@/components/notification-links';
 import { ModalHeader, StackHeader } from '@/components/stack-header';
 import { UpdateGate, shouldShowUpdateGate } from '@/components/update-gate';
+import { MinimumVersionGate } from '@/components/minimum-version-gate';
 import { ReviewReminders } from '@/components/review-reminders';
 import { WelcomeGate } from '@/components/welcome-gate';
 import { StoreDemoSeed } from '@/components/store-demo-seed';
@@ -34,6 +35,7 @@ function RootLayout() {
   const [localReady, setLocalReady] = useState(false);
   // 앱을 새로 켤 때만 뜬다 (RootLayout은 실행마다 한 번 마운트되고, 백그라운드에서 돌아올 때는 다시 마운트되지 않는다).
   const [updateGateOpen, setUpdateGateOpen] = useState(shouldShowUpdateGate);
+  const [minimumVersionChecked, setMinimumVersionChecked] = useState(__DEV__);
   useEffect(() => {
     getLocalDb().then(
       () => setLocalReady(true),
@@ -48,6 +50,7 @@ function RootLayout() {
 
   // 새 업데이트를 받는 동안 앱을 그리지 않는다. 곧 다시 시작할 번들로 로그인 확인·동기화를 시작하지 않게.
   if (updateGateOpen) return <UpdateGate onDone={() => setUpdateGateOpen(false)} />;
+  if (!minimumVersionChecked) return <MinimumVersionGate onReady={() => setMinimumVersionChecked(true)} />;
 
   return (
     // 앨범 화면의 두 손가락 확대·축소가 react-native-gesture-handler를 쓴다.

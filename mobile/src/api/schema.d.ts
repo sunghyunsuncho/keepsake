@@ -800,6 +800,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/app-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * App Version
+         * @description 로그인 전에도 현재 플랫폼의 강제 업데이트 기준을 읽는다.
+         */
+        get: operations["app_app_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -845,6 +865,11 @@ export interface components {
             over_capacity: boolean;
             /** Cleanup After */
             cleanup_after: string | null;
+        };
+        /** AppVersionResponse */
+        AppVersionResponse: {
+            /** Minimum Version */
+            minimum_version: string | null;
         };
         /** BlockList */
         BlockList: {
@@ -3084,6 +3109,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_app_version: {
+        parameters: {
+            query: {
+                platform: "ios" | "android";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppVersionResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

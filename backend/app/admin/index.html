@@ -35,6 +35,9 @@
   .stat b { display: block; font-size: 22px; }
   .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
   .toolbar input { flex: 1; min-width: 0; }
+  .version-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
+  .version-settings label { display: grid; gap: 4px; }
+  @media (max-width: 560px) { .version-settings { grid-template-columns: 1fr; } }
   .table { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
   table { width: 100%; border-collapse: collapse; min-width: 880px; }
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -82,6 +85,15 @@
       <button id="refresh" type="button">새로고침</button>
       <button id="logout" type="button">나가기</button>
     </header>
+    <h2>최소 앱 버전</h2>
+    <div class="banner small">
+      <p class="muted" style="margin-top:0">입력한 버전보다 낮은 앱은 시작할 때 최신 버전을 설치하라는 화면만 보여요. 비워 두면 해당 플랫폼을 막지 않아요.</p>
+      <form id="version-form" class="version-settings">
+        <label>iOS 최소 버전 <input id="minimum-ios-version" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){0,2}" maxlength="32" placeholder="예: 1.2.0"></label>
+        <label>Android 최소 버전 <input id="minimum-android-version" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){0,2}" maxlength="32" placeholder="예: 1.2.0"></label>
+        <button class="primary" type="submit">저장</button>
+      </form>
+    </div>
     <h2>신고 <span id="report-count" class="badge none"></span>
       <select id="report-state" style="margin-left:auto"><option value="open">처리 전</option><option value="closed">처리함</option></select></h2>
     <p class="muted small">공유 앨범 구성원이 사진이나 다른 구성원을 신고한 목록이에요. 사진은 10분 동안만 열리니 오래 띄워 뒀다면 새로고침해 주세요.</p>
@@ -205,6 +217,29 @@ async function changeAccess(user, select) {
     select.value = previous;
   } finally {
     select.disabled = false;
+  }
+}
+
+function renderMinimumVersions(data) {
+  $('minimum-ios-version').value = data.ios || '';
+  $('minimum-android-version').value = data.android || '';
+}
+
+async function saveMinimumVersions(event) {
+  event.preventDefault();
+  const button = $('version-form').querySelector('button');
+  button.disabled = true;
+  try {
+    const data = await api('/admin/api/settings/app-versions', {
+      method: 'PUT',
+      body: JSON.stringify({ ios: $('minimum-ios-version').value, android: $('minimum-android-version').value }),
+    });
+    renderMinimumVersions(data);
+    toast('최소 앱 버전을 저장했어요.');
+  } catch (error) {
+    if (error.message !== 'unauthorized') toast('버전 형식은 1, 1.2 또는 1.2.3으로 입력해 주세요.');
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -356,11 +391,14 @@ async function load() {
   render(data);
 }
 
+function loadVersions() { return api('/admin/api/settings/app-versions').then(renderMinimumVersions); }
+
 $('login-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   token = $('token').value.trim();
   try {
     await load();
+    await loadVersions();
     try { sessionStorage.setItem('keepsake-admin-token', token); } catch {}
     $('token').value = '';
     show(true);
@@ -368,15 +406,16 @@ $('login-form').addEventListener('submit', async (event) => {
     if (error.message !== 'unauthorized') logout('서버에 연결하지 못했어요.');
   }
 });
-$('refresh').addEventListener('click', () => load().then(() => toast('새로 불러왔어요.')).catch(() => {}));
+$('refresh').addEventListener('click', () => Promise.all([load(), loadVersions()]).then(() => toast('새로 불러왔어요.')).catch(() => {}));
 $('logout').addEventListener('click', () => logout());
 $('report-state').addEventListener('change', () => loadReports().catch(() => {}));
 $('search').addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => load().catch(() => {}), 250);
 });
+$('version-form').addEventListener('submit', saveMinimumVersions);
 
-if (token) load().then(() => show(true)).catch(() => {});
+if (token) Promise.all([load(), loadVersions()]).then(() => show(true)).catch(() => {});
 else show(false);
 </script>
 </body>

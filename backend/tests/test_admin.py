@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from app import jobs
 from app.config import get_settings
-from app.models.cloud import Entitlement
+from app.models.cloud import Entitlement, User
 from app.plans import GB
 from tests.test_cloud import moment, prefix_keys, sign_in, status_of, upload, webhook
 
@@ -103,3 +103,49 @@ def test_admin_chooses_the_complimentary_plan(client, monkeypatch):
     body = client.get("/account", headers=headers).json()
     assert body["subscription"]["plan"] == "cloud_100gb"
     assert body["usage"]["max_bytes"] == 100 * GB
+
+
+def test_admin_sets_platform_minimum_versions_and_app_reads_them(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "admin_token", ADMIN_TOKEN)
+    assert client.get("/app-version", params={"platform": "ios"}).json() == {
+        "minimum_version": None
+    }
+
+    saved = client.put(
+        "/admin/api/settings/app-versions",
+        headers=ADMIN,
+        json={"ios": "01.2.003", "android": "2.0"},
+    )
+    assert saved.status_code == 200
+    assert saved.json() == {"ios": "1.2.3", "android": "2.0"}
+    assert client.get("/app-version", params={"platform": "ios"}).json() == {
+        "minimum_version": "1.2.3"
+    }
+    assert client.get("/app-version", params={"platform": "android"}).json() == {
+        "minimum_version": "2.0"
+    }
+    assert (
+        client.put(
+            "/admin/api/settings/app-versions",
+            headers=ADMIN,
+            json={"ios": "newest", "android": None},
+        ).status_code
+        == 422
+    )
+
+
+def test_admin_hides_test_accounts_unless_an_operator_searches_for_one(client, db, monkeypatch):
+    monkeypatch.setattr(get_settings(), "admin_token", ADMIN_TOKEN)
+    test_id, _ = sign_in(client, "test-account")
+    customer_id, _ = sign_in(client, "customer-account")
+    db.get(User, test_id).email = "tester+play@gmail.com"  # type: ignore[union-attr]
+    db.get(User, customer_id).email = "person@gmail.com"  # type: ignore[union-attr]
+    db.commit()
+
+    listed = client.get("/admin/api/users", headers=ADMIN).json()
+    listed_ids = {user["id"] for user in listed["users"]}
+    assert test_id not in listed_ids
+    assert customer_id in listed_ids
+
+    searched = client.get("/admin/api/users", headers=ADMIN, params={"q": "tester+play"}).json()
+    assert [user["id"] for user in searched["users"]] == [test_id]

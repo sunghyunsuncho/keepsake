@@ -8,11 +8,13 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select, tuple_
 
+from app.api.app_versions import MinimumVersions, minimum_versions, normalize_version
 from app.api.deps import DbSession
 from app.api.uploads import DOWNLOAD_URL_TTL
 from app.cloud import subscription_status
 from app.config import get_settings
 from app.models.cloud import (
+    AppVersionSettings,
     AuthIdentity,
     CloudObject,
     ContentReport,
@@ -45,6 +47,20 @@ LIST_LIMIT = 200
 # default: 결제 상태를 따른다 (가입하면 무료 회원).
 # 요금제 이름: 결제 없이 그 요금제를 무상 제공한다.
 Access = Literal["default", "cloud_10gb", "cloud_100gb"]
+
+# 실제 고객 계정을 추측해 숨기지 않도록, 공개적으로 테스트용인 도메인과 테스트 계정에서 널리
+# 쓰는 local-part 표식만 제외한다. Apple의 이메일 가리기 주소와 이메일 없는 계정은 유지한다.
+_TEST_EMAIL_PATTERNS = (
+    *(
+        f"{name}{suffix}@%"
+        for name in ("test", "tester", "testing", "qa", "demo", "dev")
+        for suffix in ("", "+%", ".%", "\\_%", "-%")
+    ),
+    "%@example.com",
+    "%@example.org",
+    "%@example.net",
+    "%@test.invalid",
+)
 
 
 def _enabled() -> str:
@@ -103,6 +119,11 @@ class AccessRequest(BaseModel):
     access: Access
 
 
+class MinimumVersionsRequest(BaseModel):
+    ios: str | None = None
+    android: str | None = None
+
+
 def _count(model, column=None):
     """사용자별 (지우지 않은) 행 수 서브쿼리."""
     query = select(model.user_id, func.count().label("n")).group_by(model.user_id)
@@ -141,6 +162,13 @@ def list_users(db: DbSession, q: str = "") -> AdminUserList:
     if q.strip():
         pattern = f"%{q.strip()}%"
         query = query.where(or_(User.email.ilike(pattern), User.id.ilike(pattern)))
+    # 기본 회원 화면·통계에는 스토어/인증사 테스트 계정으로 보이는 주소를 넣지 않는다.
+    # 검색은 운영자가 특정 계정을 확인하는 명시적 동작이므로 결과를 숨기지 않는다.
+    if not q.strip():
+        looks_like_test = or_(
+            *(User.email.ilike(pattern, escape="\\") for pattern in _TEST_EMAIL_PATTERNS)
+        )
+        query = query.where(or_(User.email.is_(None), ~looks_like_test))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.execute(query.limit(LIST_LIMIT)).all()
     providers: dict[str, list[str]] = {}
@@ -173,6 +201,28 @@ def list_users(db: DbSession, q: str = "") -> AdminUserList:
             for user, entitlement, usage, moment_count, record_count, device_count in rows
         ],
     )
+
+
+@router.get("/settings/app-versions")
+def get_minimum_versions(db: DbSession) -> MinimumVersions:
+    return minimum_versions(db)
+
+
+@router.put("/settings/app-versions")
+def set_minimum_versions(body: MinimumVersionsRequest, db: DbSession) -> MinimumVersions:
+    try:
+        ios = normalize_version(body.ios)
+        android = normalize_version(body.android)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    settings = db.get(AppVersionSettings, 1)
+    if settings is None:
+        settings = AppVersionSettings(id=1)
+        db.add(settings)
+    settings.minimum_ios_version = ios
+    settings.minimum_android_version = android
+    db.commit()
+    return MinimumVersions(ios=ios, android=android)
 
 
 @router.put("/users/{user_id}/access")
