@@ -584,6 +584,10 @@ const legacyText: Record<string, { en: string; ja: string }> = {
   '새 사진 알림': { en: 'New photo notifications', ja: '新しい写真の通知' },
   '다른 구성원이 사진을 담으면 모아서 알려 드려요. 댓글 알림은 이 설정과 관계없이 받아요.': { en: 'When other members add photos, you’ll get one notification for them together. Comment notifications come regardless of this setting.', ja: 'ほかのメンバーが写真を追加すると、まとめてお知らせします。コメントの通知はこの設定に関係なく届きます。' },
   '알림 설정을 바꾸지 못했어요': { en: 'Couldn’t change the notification setting', ja: '通知の設定を変更できませんでした' },
+  '모두 보기': { en: 'See all', ja: 'すべて見る' },
+  '표지로 쓸 사진 고르기': { en: 'Choose a cover photo', ja: '表紙にする写真を選ぶ' },
+  '앨범 표지로 돌아가기': { en: 'Back to album cover', ja: 'アルバムの表紙に戻る' },
+  '이 사진을 표지로': { en: 'Use this photo as the cover', ja: 'この写真を表紙にする' },
   '꾹 누르면 앨범을 지울 수 있어요': { en: 'Touch and hold to delete the album', ja: '長押しするとアルバムを削除できます' },
 };
 
