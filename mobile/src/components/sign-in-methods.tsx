@@ -30,9 +30,17 @@ export function needsGoogleLink(account: Account | null) {
     Platform.OS === 'ios' &&
     googleSignInAvailable &&
     !!account &&
-    account.sign_in_methods.length === 1 &&
-    account.sign_in_methods[0] === 'apple'
+    signInMethodsOf(account).length === 1 &&
+    signInMethodsOf(account)[0] === 'apple'
   );
+}
+
+/**
+ * 계정의 로그인 방법. 이 값을 주지 않는 예전 서버도 있어(앱을 서버보다 먼저 배포한 경우) 없으면 빈 목록으로 본다.
+ * 그대로 읽으면 설정 탭을 열 때 앱이 종료됐다.
+ */
+function signInMethodsOf(account: Account): SignInProvider[] {
+  return account.sign_in_methods ?? [];
 }
 
 /** 로그인 방법을 더한다. 성공·실패를 알린다. 취소하면 아무 말도 하지 않는다. */
@@ -69,7 +77,7 @@ export function SignInMethodRows() {
     appleSignInAvailable().then(setApple, () => {});
   }, []);
   if (!account) return null;
-  const methods = account.sign_in_methods;
+  const methods = signInMethodsOf(account);
   const available: Record<SignInProvider, boolean> = { apple, google: googleSignInAvailable };
 
   const run = async (task: () => Promise<void>) => {
