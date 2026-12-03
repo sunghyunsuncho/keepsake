@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -41,18 +41,33 @@ export function ActionSheetHost() {
     };
   }, []);
 
+  // 고른 항목은 시트가 다 닫힌 뒤에 실행한다. iOS는 닫히는 중인 Modal 위에 띄운 Alert를 Modal과 함께 없애서
+  // ('앨범 지우기'의 확인 창이 뜨지 않았다) 닫힘이 끝났다는 onDismiss를 기다린다. Android는 onDismiss가 없어 시간으로 기다린다.
+  // 고를 때마다 새 객체로 감싸, 이전 선택의 타이머가 그 사이 다시 연 시트에서 고른 항목을 일찍 실행하지 않게 한다.
+  const pending = useRef<{ action: () => void } | null>(null);
+  const runPending = () => {
+    const next = pending.current;
+    pending.current = null;
+    next?.action();
+  };
   const close = () => setSheet(null);
-  // 닫은 뒤에 실행한다. 이어서 Alert나 다른 시트를 열어도 겹치지 않게 한다.
   const run = (action: SheetAction) => {
+    const next = action.onPress ? { action: action.onPress } : null;
+    pending.current = next;
     setSheet(null);
-    if (action.onPress) setTimeout(action.onPress, 250);
+    // onDismiss가 오지 않는 경우(Android, 드물게 iOS)에도 실행되게 한다. 먼저 실행한 쪽이 비우므로 두 번 실행하지 않는다.
+    if (next) {
+      setTimeout(() => {
+        if (pending.current === next) runPending();
+      }, Platform.OS === 'ios' ? 1000 : 300);
+    }
   };
   const actions = sheet?.actions.filter((action) => action.style !== 'cancel') ?? [];
   const cancel = sheet?.actions.find((action) => action.style === 'cancel');
   const withIcons = actions.some((action) => action.icon);
 
   return (
-    <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={sheet !== null} transparent animationType="fade" onRequestClose={close} onDismiss={runPending}>
       <Pressable style={styles.backdrop} onPress={close} accessibilityLabel={t('close')} />
       <View style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: insets.bottom + Spacing.three }]}>
         {(sheet?.title || sheet?.message) && (
