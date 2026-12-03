@@ -1,13 +1,17 @@
 import type { Asset } from 'expo-media-library';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
+import { batchChanges } from '@/db/changes';
 import { captureAsset, CaptureError, removeMoment } from '@/lib/capture';
 import { removeKeptCleanupCandidates } from '@/lib/cleanup';
 import { toDateKey } from '@/lib/dates';
 import { getCurrentLanguage, photoCount, showAlert } from '@/lib/i18n';
 
 export type SavedItem = { assetId: string; momentId: string; uri: string };
+
+/** 남기는 중 진행률을 바꾸는 간격. 바꿀 때마다 사진 목록 화면 전체가 다시 그려진다. */
+const PROGRESS_INTERVAL_MS = 250;
 
 /**
  * 사진을 누르면 '고른 상태'만 표시한다(파일 복사 없음). 완료해야 기록을 만든다.
@@ -19,6 +23,8 @@ export function usePhotoSelection(db: SQLiteDatabase, saved: Map<string, string>
   const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
   // saving 상태가 화면에 반영되기 전에 [남기기]를 한 번 더 누르면 같은 사진을 두 번 남길 수 있다.
   const inFlight = useRef(false);
+  // 고른 사진의 순서(1부터). 칸마다 배열을 훑지 않게 Map으로 둔다 (수백 장을 고르면 칸 수 × 고른 수만큼 훑었다).
+  const pickedOrder = useMemo(() => new Map(draft.map((id, index) => [id, index + 1])), [draft]);
 
   const toggle = (asset: Asset) => {
     // 목록의 칸은 이전 렌더의 함수를 들고 있을 수 있어 saving 상태 대신 ref로 확인한다.
@@ -47,9 +53,8 @@ export function usePhotoSelection(db: SQLiteDatabase, saved: Map<string, string>
   /** 고른 사진을 남긴다. 실패한 사진은 선택 상태로 남겨 다시 시도할 수 있게 한다. */
   const complete = async (assets: Asset[]): Promise<SavedItem[]> => {
     if (inFlight.current) return [];
-    const targets = draft
-      .map((id) => assets.find((a) => a.id === id))
-      .filter((a): a is Asset => !!a);
+    const byId = new Map(assets.map((asset) => [asset.id, asset]));
+    const targets = draft.map((id) => byId.get(id)).filter((a): a is Asset => !!a);
     // 보관함에서 지워진 사진 등 목록에 없는 선택만 남았다면 비운다 (아래 막대가 계속 떠 있지 않도록).
     if (targets.length === 0) {
       setDraft([]);
@@ -62,16 +67,25 @@ export function usePhotoSelection(db: SQLiteDatabase, saved: Map<string, string>
     const failed: string[] = [];
     let lastError: unknown;
     try {
-      for (const [index, asset] of targets.entries()) {
-        try {
-          const momentId = await captureAsset(db, asset, dayKeyOf(asset));
-          savedItems.push({ assetId: asset.id, momentId, uri: asset.uri });
-        } catch (e) {
-          failed.push(asset.id);
-          lastError = e;
+      // 장마다 화면이 다시 읽고 그리지 않게 변경 알림은 모아서 가끔(batchChanges) 보내고, 진행률도 가끔만 바꾼다.
+      // (수백 장을 남길 때 앱이 멈춘 것처럼 보였다)
+      let shownAt = Date.now();
+      await batchChanges(async () => {
+        for (const [index, asset] of targets.entries()) {
+          try {
+            const momentId = await captureAsset(db, asset, dayKeyOf(asset));
+            savedItems.push({ assetId: asset.id, momentId, uri: asset.uri });
+          } catch (e) {
+            failed.push(asset.id);
+            lastError = e;
+          }
+          const done = index + 1;
+          if (done === targets.length || Date.now() - shownAt >= PROGRESS_INTERVAL_MS) {
+            shownAt = Date.now();
+            setSaving({ done, total: targets.length });
+          }
         }
-        setSaving({ done: index + 1, total: targets.length });
-      }
+      });
     } finally {
       inFlight.current = false;
       setSaving(null);
@@ -97,7 +111,7 @@ export function usePhotoSelection(db: SQLiteDatabase, saved: Map<string, string>
     return savedItems;
   };
 
-  return { draft, saving, toggle, complete, clear: () => setDraft([]) };
+  return { draft, pickedOrder, saving, toggle, complete, clear: () => setDraft([]) };
 }
 
 /** 사진을 찍은 날(기기 시간대). 그날의 선택 기록(review_sessions)에 쓴다. */

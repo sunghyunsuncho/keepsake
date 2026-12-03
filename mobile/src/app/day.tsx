@@ -73,6 +73,8 @@ export default function DayScreen() {
   const assetIds = useMemo(() => assets.map((asset) => asset.id), [assets]);
   const { data: saved = new Map<string, string>() } = useDbQuery(() => momentIdsByAsset(db, assetIds), [db, assetIds]);
   const selection = usePhotoSelection(db, saved);
+  // 객체를 매번 새로 만들면 FlashList가 진행률이 바뀔 때마다 모든 칸을 다시 그린다.
+  const listExtraData = useMemo(() => ({ saved, pickedOrder: selection.pickedOrder }), [saved, selection.pickedOrder]);
   const columns = settings?.pick_grid_columns ?? DEFAULT_SETTINGS.pick_grid_columns;
   const tileWidth = useTileWidth(columns);
 
@@ -164,13 +166,13 @@ export default function DayScreen() {
           <FlashList
             key={columns} data={rows} numColumns={columns} keyExtractor={(item) => item.key} getItemType={(item) => item.type}
             overrideItemLayout={(layout, item) => { if (item.type !== 'photo') layout.span = columns; }}
-            extraData={{ saved, draft: selection.draft }} contentContainerStyle={{ padding: GRID_GAP / 2, paddingBottom: Spacing.four }}
+            extraData={listExtraData} contentContainerStyle={{ padding: GRID_GAP / 2, paddingBottom: Spacing.four }}
             onEndReached={loadMore} onEndReachedThreshold={1}
             renderItem={({ item }) => {
               if (item.type === 'year') return <ThemedText style={styles.yearHeader}>{language === 'en' ? item.dateKey.slice(0, 4) : `${item.dateKey.slice(0, 4)}${language === 'ja' ? '年' : '년'}`}</ThemedText>;
               if (item.type === 'month') return <ThemedText style={styles.monthHeader}>{formatMonth(item.dateKey)}</ThemedText>;
               if (item.type === 'day') return <ThemedText type="smallBold" themeColor="textSecondary" style={styles.dayHeader}>{`${formatDay(item.dateKey)} · ${photoCount(language, item.count)}`}</ThemedText>;
-              return <PhotoTile asset={item.asset} width={tileWidth} height={tileHeightFor(item.asset, tileWidth, columns)} state={saved.has(item.asset.id) ? 'saved' : selection.draft.includes(item.asset.id) ? 'picked' : 'none'} order={selection.draft.indexOf(item.asset.id) + 1} onPress={() => selection.toggle(item.asset)} />;
+              return <PhotoTile asset={item.asset} width={tileWidth} height={tileHeightFor(item.asset, tileWidth, columns)} state={saved.has(item.asset.id) ? 'saved' : selection.pickedOrder.has(item.asset.id) ? 'picked' : 'none'} order={selection.pickedOrder.get(item.asset.id) ?? 0} onPress={() => selection.toggle(item.asset)} />;
             }}
             ListFooterComponent={roll.hasNextPage ? <ActivityIndicator style={styles.more} /> : null}
           />

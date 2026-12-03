@@ -391,6 +391,9 @@ function Inbox({
     [db, assetIds],
   );
   const selection = usePhotoSelection(db, saved);
+  const { pickedOrder } = selection;
+  // 객체를 매번 새로 만들면 FlashList가 진행률이 바뀔 때마다 모든 칸을 다시 그린다.
+  const listExtraData = useMemo(() => ({ saved, pickedOrder }), [saved, pickedOrder]);
   const columns = settings.pick_grid_columns;
   const tileWidth = useTileWidth(columns);
 
@@ -442,7 +445,7 @@ function Inbox({
   const addLeftBehind = (next: Asset[]) => addCleanupCandidates(db, next);
 
   const complete = async () => {
-    const picked = shown.filter((a) => selection.draft.includes(a.id));
+    const picked = shown.filter((a) => pickedOrder.has(a.id));
     const items = await selection.complete(shown);
     // 고른 사진이 그 사이 모두 지워졌으면 선택만 비운다. 지점을 옮기거나 정리를 권하지 않는다.
     if (picked.length === 0) return;
@@ -574,7 +577,7 @@ function Inbox({
             }}
             // 놓친 사진이 맨 위에 늘어날 때, 위쪽을 보고 있었다면 가려지지 않게 위로 올린다.
             maintainVisibleContentPosition={{ autoscrollToTopThreshold: TOP_THRESHOLD }}
-            extraData={{ saved, draft: selection.draft }}
+            extraData={listExtraData}
             contentContainerStyle={{ padding: GRID_GAP / 2, paddingBottom: Spacing.four }}
             onEndReached={loadMore}
             onEndReachedThreshold={1}
@@ -588,7 +591,7 @@ function Inbox({
                   dateKey={item.dateKey}
                   count={item.assets.length}
                   saved={item.assets.filter((a) => saved.has(a.id)).length}
-                  picked={item.assets.filter((a) => selection.draft.includes(a.id)).length}
+                  picked={item.assets.filter((a) => pickedOrder.has(a.id)).length}
                   onMarkSeen={() => markSeenThroughDay(item.assets)}
                 />
               ) : (
@@ -599,11 +602,11 @@ function Inbox({
                   state={
                     saved.has(item.asset.id)
                       ? 'saved'
-                      : selection.draft.includes(item.asset.id)
+                      : pickedOrder.has(item.asset.id)
                         ? 'picked'
                         : 'none'
                   }
-                  order={selection.draft.indexOf(item.asset.id) + 1}
+                  order={pickedOrder.get(item.asset.id) ?? 0}
                   onPress={() => selection.toggle(item.asset)}
                 />
               )

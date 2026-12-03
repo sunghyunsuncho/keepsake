@@ -13,7 +13,7 @@ export async function lookupPlace(lat: number, lng: number, takenAt: string) {
   const key = `${lat.toFixed(3)},${lng.toFixed(3)},${takenAt.slice(0, 10)}`;
   let pending = cache.get(key);
   if (!pending) {
-    pending = withTimeout(reverseGeocode(lat, lng, LOCALE, new Date(takenAt).getTime()), TIMEOUT_MS)
+    pending = limited(() => withTimeout(reverseGeocode(lat, lng, LOCALE, new Date(takenAt).getTime()), TIMEOUT_MS))
       .catch((error: unknown) => {
         if (__DEV__) console.warn('[place] reverse geocode failed', error);
         return null;
@@ -29,6 +29,29 @@ export async function lookupPlace(lat: number, lng: number, takenAt: string) {
 }
 
 const cache = new Map<string, Promise<GeocodedPlace | null>>();
+
+// 사진을 한꺼번에 많이 남기면 장마다 장소를 찾는다. 한 번에 몇 개씩만 묻는다 (기다리는 시간은 제한 시간에 넣지 않는다).
+const MAX_LOOKUPS = 4;
+let activeLookups = 0;
+const waitingLookups: (() => void)[] = [];
+
+function limited<T>(task: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const start = () => {
+      activeLookups += 1;
+      // task가 바로 던져도 자리를 돌려주도록 promise 안에서 부른다 (안 그러면 자리가 새어 장소 찾기가 멈춘다).
+      Promise.resolve()
+        .then(task)
+        .then(resolve, reject)
+        .finally(() => {
+          activeLookups -= 1;
+          waitingLookups.shift()?.();
+        });
+    };
+    if (activeLookups < MAX_LOOKUPS) start();
+    else waitingLookups.push(start);
+  });
+}
 
 /**
  * 국내: "서울숲 · 서울", 랜드마크가 없으면 "서울 성수동" 또는 "서울 서초대로"
