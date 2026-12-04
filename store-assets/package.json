@@ -7,6 +7,8 @@
     "capture:ko": "tsx capture.ts --locale=ko",
     "capture:en": "tsx capture.ts --locale=en",
     "capture:ja": "tsx capture.ts --locale=ja",
+    "capture:iphone": "tsx capture.ts --locale=all --device=iphone",
+    "capture:ipad": "tsx capture.ts --locale=all --device=ipad",
     "generate": "tsx generate.ts --target=play --locale=all",
     "generate:ios": "tsx generate.ts --target=ios --locale=all",
     "generate:all": "tsx generate.ts --target=all --locale=all",
