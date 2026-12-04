@@ -8,12 +8,13 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select, tuple_
 
-from app.api.app_versions import MinimumVersions, minimum_versions, normalize_version
+from app.api.app_versions import minimum_versions, normalize_version
 from app.api.deps import DbSession
 from app.api.uploads import DOWNLOAD_URL_TTL
 from app.cloud import subscription_status
 from app.config import get_settings
 from app.models.cloud import (
+    AppBuild,
     AppVersionSettings,
     AuthIdentity,
     CloudObject,
@@ -47,6 +48,7 @@ LIST_LIMIT = 200
 # default: 결제 상태를 따른다 (가입하면 무료 회원).
 # 요금제 이름: 결제 없이 그 요금제를 무상 제공한다.
 Access = Literal["default", "cloud_10gb", "cloud_100gb"]
+
 
 def _enabled() -> str:
     token = (get_settings().admin_token or "").strip()
@@ -188,13 +190,44 @@ def list_users(db: DbSession, q: str = "") -> AdminUserList:
     )
 
 
+class BuildOption(BaseModel):
+    version: str
+    built_at: datetime
+
+
+class MinimumVersionSettings(BaseModel):
+    ios: str | None = None
+    android: str | None = None
+    # 드롭다운 옵션: EAS 빌드가 보고한 버전 (최신 버전 먼저)
+    ios_options: list[BuildOption] = []
+    android_options: list[BuildOption] = []
+
+
+def _built_versions(db: DbSession, platform: str) -> list[BuildOption]:
+    builds = db.scalars(select(AppBuild).where(AppBuild.platform == platform)).all()
+    builds = sorted(
+        builds, key=lambda b: tuple(int(part) for part in b.version.split(".")), reverse=True
+    )
+    return [BuildOption(version=b.version, built_at=b.created_at) for b in builds]
+
+
+def _version_settings(db: DbSession) -> MinimumVersionSettings:
+    current = minimum_versions(db)
+    return MinimumVersionSettings(
+        ios=current.ios,
+        android=current.android,
+        ios_options=_built_versions(db, "ios"),
+        android_options=_built_versions(db, "android"),
+    )
+
+
 @router.get("/settings/app-versions")
-def get_minimum_versions(db: DbSession) -> MinimumVersions:
-    return minimum_versions(db)
+def get_minimum_versions(db: DbSession) -> MinimumVersionSettings:
+    return _version_settings(db)
 
 
 @router.put("/settings/app-versions")
-def set_minimum_versions(body: MinimumVersionsRequest, db: DbSession) -> MinimumVersions:
+def set_minimum_versions(body: MinimumVersionsRequest, db: DbSession) -> MinimumVersionSettings:
     try:
         ios = normalize_version(body.ios)
         android = normalize_version(body.android)
@@ -207,7 +240,7 @@ def set_minimum_versions(body: MinimumVersionsRequest, db: DbSession) -> Minimum
     settings.minimum_ios_version = ios
     settings.minimum_android_version = android
     db.commit()
-    return MinimumVersions(ios=ios, android=android)
+    return _version_settings(db)
 
 
 @router.put("/users/{user_id}/access")

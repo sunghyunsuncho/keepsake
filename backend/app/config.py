@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     railway_git_commit_sha: str | None = None
     # 관리자 화면(/admin) 토큰. 비어 있으면 관리자 화면과 API를 열지 않는다.
     admin_token: str | None = None
+    # EAS 빌드 훅이 버전을 보고할 때 쓰는 토큰(X-Build-Token). 비어 있으면 보고를 받지 않는다.
+    build_report_token: str | None = None
 
     @field_validator("database_url")
     @classmethod

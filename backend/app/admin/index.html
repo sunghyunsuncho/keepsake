@@ -87,10 +87,10 @@
     </header>
     <h2>최소 앱 버전</h2>
     <div class="banner small">
-      <p class="muted" style="margin-top:0">입력한 버전보다 낮은 앱은 시작할 때 최신 버전을 설치하라는 화면만 보여요. 비워 두면 해당 플랫폼을 막지 않아요.</p>
+      <p class="muted" style="margin-top:0">고른 버전보다 낮은 앱은 시작할 때 최신 버전을 설치하라는 화면만 보여요. 목록은 EAS 빌드가 끝날 때 알려 온 버전이에요. 빌드만 하고 스토어에 아직 나가지 않은 버전을 고르면 사용자가 업데이트할 수 없으니, 스토어에 나간 뒤에 골라 주세요. ‘막지 않음’을 고르면 해당 플랫폼을 막지 않아요.</p>
       <form id="version-form" class="version-settings">
-        <label>iOS 최소 버전 <input id="minimum-ios-version" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){0,2}" maxlength="32" placeholder="예: 1.2.0"></label>
-        <label>Android 최소 버전 <input id="minimum-android-version" inputmode="decimal" pattern="[0-9]+(\.[0-9]+){0,2}" maxlength="32" placeholder="예: 1.2.0"></label>
+        <label>iOS 최소 버전 <select id="minimum-ios-version"></select></label>
+        <label>Android 최소 버전 <select id="minimum-android-version"></select></label>
         <button class="primary" type="submit">저장</button>
       </form>
     </div>
@@ -220,9 +220,17 @@ async function changeAccess(user, select) {
   }
 }
 
+function renderVersionOptions(select, current, options) {
+  select.replaceChildren(new Option('막지 않음', ''));
+  // 지금 값이 빌드 기록에 없으면(웹훅 전에 직접 넣은 값) 목록에서 사라지지 않게 맨 위에 둔다
+  if (current && !options.some((o) => o.version === current)) select.add(new Option(`${current} (빌드 기록에 없음)`, current));
+  for (const { version, built_at } of options) select.add(new Option(`${version} · ${formatDate(built_at)} 빌드`, version));
+  select.value = current || '';
+}
+
 function renderMinimumVersions(data) {
-  $('minimum-ios-version').value = data.ios || '';
-  $('minimum-android-version').value = data.android || '';
+  renderVersionOptions($('minimum-ios-version'), data.ios, data.ios_options || []);
+  renderVersionOptions($('minimum-android-version'), data.android, data.android_options || []);
 }
 
 async function saveMinimumVersions(event) {
@@ -237,7 +245,7 @@ async function saveMinimumVersions(event) {
     renderMinimumVersions(data);
     toast('최소 앱 버전을 저장했어요.');
   } catch (error) {
-    if (error.message !== 'unauthorized') toast('버전 형식은 1, 1.2 또는 1.2.3으로 입력해 주세요.');
+    if (error.message !== 'unauthorized') toast('저장하지 못했어요. 다시 시도해 주세요.');
   } finally {
     button.disabled = false;
   }

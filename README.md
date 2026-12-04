@@ -94,6 +94,14 @@ npx eas-cli@latest update:rollback --channel production   # 문제가 있으면 
 - `runtimeVersion`은 `appVersion` 정책이라 같은 `version`(app.json)의 빌드가 모두 같은 업데이트를 받는다. **네이티브가 바뀌는 변경은 OTA로 보낼 수 없다**: 네이티브 패키지 추가·제거·버전 변경, config plugin·`app.json`·`app.config.ts`의 네이티브 설정, `mobile/modules`, `patches`의 네이티브 코드. 이런 변경은 `version`을 올려 새로 빌드한다 (올리지 않으면 옛 빌드가 맞지 않는 번들을 받는다).
 - `expo-updates`가 들어간 빌드부터 OTA를 받는다. 그 전에 설치된 빌드는 스토어 업데이트로만 바뀐다.
 
+## 최소 앱 버전 (강제 업데이트)
+
+`/admin`의 "최소 앱 버전"에서 플랫폼별로 고르면, 그보다 낮은 앱은 시작할 때 업데이트 화면만 보인다 (`mobile/src/components/minimum-version-gate.tsx`).
+
+- 드롭다운 목록은 EAS 빌드가 끝날 때 알려 온 버전이다. `production` 빌드가 성공하면 `mobile/scripts/report-build-version.js`(`eas-build-on-success`)가 `app.json`의 `version`을 `EXPO_PUBLIC_API_URL` 백엔드에 보낸다 (`POST /app-version/builds`).
+- 백엔드 `BUILD_REPORT_TOKEN`과 EAS 환경 변수 `BUILD_REPORT_TOKEN`(시크릿, `production` 환경)에 같은 값을 넣는다. 어느 한쪽이라도 없으면 기록하지 않는다 (빌드는 실패하지 않는다).
+- 빌드가 끝났다고 스토어에 나간 것은 아니다. 심사 중인 버전을 고르면 사용자가 업데이트할 수 없으니 스토어에 나간 뒤에 고른다.
+
 ## Cloud 백업 (Phase 2)
 
 로그인한 사용자는 무료로 기록(메모·장소·앨범)을 서버에 백업한다. 새 기기 사진첩에 같은 사진이 있으면 기록과 다시 연결해 보여 주며, 사진 파일 자체를 보관하려면 유료 구독으로 안전 앨범에 담아야 한다.

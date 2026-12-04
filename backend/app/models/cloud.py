@@ -57,6 +57,20 @@ class AppVersionSettings(Base):
     )
 
 
+class AppBuild(Base):
+    """EAS 빌드가 끝날 때 보고한 앱 버전 (POST /app-version/builds).
+
+    관리자 화면은 이 목록에서 최소 버전을 고른다. 같은 버전을 다시 빌드하면 처음 기록을 그대로 둔다.
+    """
+
+    __tablename__ = "app_builds"
+    __table_args__ = (UniqueConstraint("platform", "version", name="uq_app_build_version"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    platform: Mapped[str] = mapped_column(String(16))  # 'ios' | 'android'
+    version: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuthIdentity(Base):
     __tablename__ = "auth_identities"
     __table_args__ = (UniqueConstraint("provider", "subject", name="uq_identity_provider_subject"),)

@@ -117,7 +117,7 @@ def test_admin_sets_platform_minimum_versions_and_app_reads_them(client, monkeyp
         json={"ios": "01.2.003", "android": "2.0"},
     )
     assert saved.status_code == 200
-    assert saved.json() == {"ios": "1.2.3", "android": "2.0"}
+    assert (saved.json()["ios"], saved.json()["android"]) == ("1.2.3", "2.0")
     assert client.get("/app-version", params={"platform": "ios"}).json() == {
         "minimum_version": "1.2.3"
     }
@@ -132,6 +132,36 @@ def test_admin_sets_platform_minimum_versions_and_app_reads_them(client, monkeyp
         ).status_code
         == 422
     )
+
+
+def test_admin_offers_versions_that_eas_builds_reported(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "admin_token", ADMIN_TOKEN)
+    monkeypatch.setattr(get_settings(), "build_report_token", None)
+
+    def report(platform, version, token="build-token"):
+        return client.post(
+            "/app-version/builds",
+            headers={"X-Build-Token": token},
+            json={"platform": platform, "version": version},
+        )
+
+    # 토큰을 설정하지 않은 서버는 보고를 받지 않는다
+    assert report("ios", "1.0.0").status_code == 404
+    monkeypatch.setattr(get_settings(), "build_report_token", "build-token")
+    assert report("ios", "1.0.0", token="wrong").status_code == 401
+    assert report("ios", "newest").status_code == 422
+
+    for platform, version in [
+        ("ios", "1.9.0"),
+        ("ios", "1.10.0"),
+        ("ios", "1.9.0"),  # 같은 버전을 다시 빌드
+        ("android", "2.0.1"),
+    ]:
+        assert report(platform, version).status_code == 204
+
+    body = client.get("/admin/api/settings/app-versions", headers=ADMIN).json()
+    assert [o["version"] for o in body["ios_options"]] == ["1.10.0", "1.9.0"]
+    assert [o["version"] for o in body["android_options"]] == ["2.0.1"]
 
 
 def test_admin_hides_test_accounts_unless_an_operator_searches_for_one(client, db, monkeypatch):

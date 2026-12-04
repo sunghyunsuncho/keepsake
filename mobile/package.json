@@ -66,6 +66,7 @@
     "ios": "expo run:ios --port 18082",
     "lint": "expo lint",
     "postinstall": "patch-package",
+    "eas-build-on-success": "node scripts/report-build-version.js",
     "update:preview": "node scripts/eas-update.js preview",
     "update:prod": "node scripts/eas-update.js production",
     "api:types": "openapi-typescript ../backend/openapi.json -o src/api/schema.d.ts",
