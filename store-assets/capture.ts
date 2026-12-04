@@ -38,7 +38,7 @@ bootedUdid();
 const systemLanguages = readSystemLanguages();
 try {
   for (const locale of locales) {
-    const rawDir = resolve(import.meta.dirname, 'raw', locale === 'ko' ? '' : locale);
+    const rawDir = resolve(import.meta.dirname, process.env.CAPTURE_RAW_DIR || 'raw', locale === 'ko' ? '' : locale);
     mkdirSync(rawDir, { recursive: true });
     terminate();
     // 지도 지명은 시스템 언어를 따르므로 앱을 다시 켜기 전에 맞춘다.

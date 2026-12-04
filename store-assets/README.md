@@ -18,3 +18,5 @@ Play 스크린샷을 만들 때(`npm run generate`, `generate:all`) 같은 이�
 Play 그래픽 이미지(1024x500)는 `npm run feature-graphic`으로 ko/en/ja를 한 번에 만든다(캡처 원본 불필요, `npm run generate`에도 포함). 옆 폴더 atelierlabs 저장소의 `sites/keepsake/` 언어별 홈페이지 히어로에서 첫 배경 사진·아이콘·현지어 이름·슬로건·설명을 읽어 그리므로, 홈페이지 히어로를 바꾼 뒤 다시 실행하면 된다. 저장소 위치가 다르면 `ATELIERLABS_DIR=...`로 지정한다. 결과는 `output/feature-graphic.png`(ko), `feature-graphic.en-US.png`, `feature-graphic.ja.png`.
 
 `npm run capture:ko`처럼 한 언어만 캡처할 수 있고, `CAPTURE_DELAY_MS=3000 npm run capture`로 화면 전환 대기를, `CAPTURE_STARTUP_DELAY_MS=20000`으로 첫 번들 로딩 대기를 늘릴 수 있다. App Store 업로드 전에는 `cd ../mobile && npm run metadata:lint && npm run metadata:push`를 실행한다.
+
+iPad 원본을 별도로 캡처할 때는 iPad 시뮬레이터를 준비한 뒤 `CAPTURE_RAW_DIR=raw-ipad npm run capture`를 쓴다. 기존 iPhone 원본을 덮어쓰지 않는다. iPad용 합성 및 메타데이터 연결은 별도로 필요하다.
