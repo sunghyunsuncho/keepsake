@@ -79,10 +79,11 @@ function accountDatabaseFiles() {
 
 /**
  * 이 기기의 어떤 공간이든 기록으로 남긴 사진 id. 사진 정리가 이 사진들을 지우면 안 된다.
- * 다른 기기에서 받은 기록은 이 기기 사진과 연결돼 있지 않아도 iCloud로 같은 사진일 수 있어 파일 이름으로도 찾는다.
- * 이름만 같은 다른 사진이 빠져도 지우자고 권하지 않을 뿐이라 시각까지 맞춰 보지 않는다.
+ * 다른 기기에서 받은 기록은 이 기기 사진과 연결돼 있지 않아도 iCloud로 같은 사진일 수 있어 파일 이름과 촬영 시각으로도 찾는다.
+ * 파일 이름만 보면 IMG_0013.JPG처럼 기기마다 따로 매기는 이름이 다른 기기의 전혀 다른 사진과 겹쳐,
+ * 같은 계정을 쓰는 두 번째 기기에서는 정리 후보가 거의 다 빠진다. 같은 사진이면 촬영 시각도 같다.
  */
-export async function assetsKeptOnDevice(assets: { id: string; filename: string }[]) {
+export async function assetsKeptOnDevice(assets: KeptCheckAsset[]) {
   const localDb = await getLocalDb();
   const kept = await keptIn(localDb, assets);
   const retired = (await getSettings(localDb)).retired_spaces.map(accountDatabaseName);
@@ -98,20 +99,36 @@ export async function assetsKeptOnDevice(assets: { id: string; filename: string 
   return kept;
 }
 
-async function keptIn(db: SQLiteDatabase, assets: { id: string; filename: string }[]) {
+type KeptCheckAsset = { id: string; filename: string; creationTime: number };
+
+// 기록의 taken_at은 사진의 creationTime을 ISO로 바꾼 값이다 (lib/capture.ts). 다른 기기 기록을 이 기기 사진과
+// 잇는 기준(lib/cloud/device-links.ts SAME_PHOTO_MS)과 같게 둔다. 잇는 쪽보다 좁으면 이어질 사진을 지우자고 권하게 된다.
+const SAME_PHOTO_TIME_MS = 2000;
+
+async function keptIn(db: SQLiteDatabase, assets: KeptCheckAsset[]) {
   const kept = await existingAssets(db, assets.map((asset) => asset.id));
-  const names = new Set<string>();
+  const takenAt = new Map<string, number[]>();
   for (let i = 0; i < assets.length; i += 500) {
     const chunk = assets.slice(i, i + 500).map((asset) => asset.filename);
-    const rows = await db.getAllAsync<{ original_filename: string }>(
-      `SELECT original_filename FROM moments
+    const rows = await db.getAllAsync<{ original_filename: string; taken_at: string }>(
+      `SELECT original_filename, taken_at FROM moments
        WHERE deleted_at IS NULL AND original_filename IN (${chunk.map(() => '?').join(',')})`,
       chunk,
     );
-    rows.forEach((row) => names.add(row.original_filename));
+    for (const row of rows) {
+      const times = takenAt.get(row.original_filename) ?? [];
+      times.push(Date.parse(row.taken_at));
+      takenAt.set(row.original_filename, times);
+    }
   }
   assets.forEach((asset) => {
-    if (names.has(asset.filename)) kept.add(asset.id);
+    const times = takenAt.get(asset.filename);
+    if (!times) return;
+    // 촬영 시각이 없는 사진(creationTime 0)은 기록할 때 그 시각을 taken_at으로 두고, 읽지 못하는 taken_at도 있다.
+    // 이때는 같은 사진인지 가릴 수 없으니 예전처럼 이름만 같아도 지우자고 권하지 않는다.
+    if (!asset.creationTime || times.some((time) => Number.isNaN(time) || Math.abs(time - asset.creationTime) <= SAME_PHOTO_TIME_MS)) {
+      kept.add(asset.id);
+    }
   });
   return kept;
 }
