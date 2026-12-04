@@ -2,7 +2,7 @@ import { chromium, type Page } from 'playwright';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getSlides, STORE_LOCALES, type StoreLocale } from './slides.ts';
-import { FEATURE_GRAPHIC_SIZE, IOS_SIZE, PLAY_SIZE, renderFeatureGraphic, renderSlide, type FeatureGraphicContent } from './render.ts';
+import { FEATURE_GRAPHIC_SIZE, IOS_SIZE, IPAD_SCREEN, IPAD_SIZE, PHONE_SCREEN, PLAY_SIZE, renderFeatureGraphic, renderSlide, type FeatureGraphicContent } from './render.ts';
 
 const target = process.argv.find((arg) => arg.startsWith('--target='))?.split('=')[1] ?? 'play';
 const requested = process.argv.find((arg) => arg.startsWith('--locale='))?.split('=')[1] ?? 'all';
@@ -18,8 +18,14 @@ const root = import.meta.dirname;
 const atelierlabsDir = process.env.ATELIERLABS_DIR ?? resolve(root, '../../atelierlabs');
 const webSiteDir = resolve(atelierlabsDir, 'sites/keepsake');
 const storeLocale = (locale: StoreLocale) => locale === 'en' ? 'en-US' : locale;
-const rawDir = (locale: StoreLocale) => resolve(root, 'raw', locale === 'ko' ? '' : locale);
-const outputDir = (locale: StoreLocale, kind: 'play' | 'ios') => resolve(root, 'output', kind === 'play' ? 'playstore' : 'appstore', locale === 'ko' ? '' : storeLocale(locale), kind === 'ios' ? '6.5-inch' : '');
+// Play와 iPhone은 iPhone 캡처(raw/)를, iPad는 iPad 시뮬레이터에서 따로 찍은 캡처(raw-ipad/)를 쓴다.
+type Kind = 'play' | 'ios' | 'ipad';
+const KINDS = [['play', PLAY_SIZE], ['ios', IOS_SIZE], ['ipad', IPAD_SIZE]] as const;
+const rawDir = (locale: StoreLocale, kind: Kind) => resolve(root, kind === 'ipad' ? 'raw-ipad' : 'raw', locale === 'ko' ? '' : locale);
+// App Store는 mobile/store.config.json의 screenshots가 이 경로를 가리킨다 (iPhone 6.5" APP_IPHONE_65, iPad 13" APP_IPAD_PRO_3GEN_129).
+const outputDir = (locale: StoreLocale, kind: Kind) => resolve(root, 'output', kind === 'play' ? 'playstore' : 'appstore', locale === 'ko' ? '' : storeLocale(locale), { play: '', ios: '6.5-inch', ipad: '13-inch' }[kind]);
+// --target=ios는 App Store에 올리는 iPhone·iPad를 함께 만든다.
+const runsKind = (kind: Kind) => target === 'all' || (target === 'ios' ? kind !== 'play' : kind === 'play');
 // 공개 웹에서 앱 화면을 보여주는 곳: Keepsake 홈페이지의 "앱을 미리 둘러보세요" 갤러리와 Atelier Labs 홈페이지의 앱 소개.
 // Play 스크린샷을 줄인 JPEG를 ko는 폴더 바로 아래, en·ja는 <언어>/ 아래에 둔다.
 const webScreensDirs = (locale: StoreLocale) => [resolve(webSiteDir, 'assets/screens'), resolve(atelierlabsDir, 'sites/atelierlabs/assets/apps/keepsake')]
@@ -64,18 +70,21 @@ function readWebHero(locale: StoreLocale): FeatureGraphicContent {
   };
 }
 
-if (!featureGraphicOnly) for (const locale of locales) for (const slide of getSlides(locale)) if (!existsSync(resolve(rawDir(locale), slide.rawFile))) throw new Error(`캡처 원본이 없습니다: raw/${locale}/${slide.rawFile}. 먼저 npm run capture를 실행하세요.`);
+if (!featureGraphicOnly) for (const locale of locales) for (const [kind] of KINDS) if (runsKind(kind)) for (const slide of getSlides(locale)) {
+  const raw = resolve(rawDir(locale, kind), slide.rawFile);
+  if (!existsSync(raw)) throw new Error(`캡처 원본이 없습니다: ${raw}\n먼저 ${kind === 'ipad' ? 'iPad' : 'iPhone'} 시뮬레이터를 켜고 npm run capture를 실행하세요.`);
+}
 const webHeroes = runPlay ? new Map(locales.map((locale) => [locale, readWebHero(locale)])) : undefined;
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage(); const tmp = resolve(root, '.tmp'); mkdirSync(tmp, { recursive: true }); mkdirSync(resolve(root, 'output'), { recursive: true });
-  for (const locale of locales) for (const [kind, size] of [['play', PLAY_SIZE], ['ios', IOS_SIZE]] as const) {
-    if (target !== 'all' && target !== kind) continue;
-    if (kind === 'ios' && featureGraphicOnly) continue;
+  for (const locale of locales) for (const [kind, size] of KINDS) {
+    if (!runsKind(kind)) continue;
+    if (kind !== 'play' && featureGraphicOnly) continue;
     if (!featureGraphicOnly) {
       const out = outputDir(locale, kind); mkdirSync(out, { recursive: true });
       const slides = getSlides(locale);
-      for (const slide of slides) { const html = renderSlide(slide, resolve(rawDir(locale), slide.rawFile), slides.length, size, locale); const file = resolve(tmp, `${kind}-${locale}-${slide.no}.html`); writeFileSync(file, html); await page.setViewportSize(size); await page.goto(`file://${file}`); await page.screenshot({ path: resolve(out, `${slide.no}.png`) }); }
+      for (const slide of slides) { const html = renderSlide(slide, resolve(rawDir(locale, kind), slide.rawFile), slides.length, size, locale, kind === 'ipad' ? IPAD_SCREEN : PHONE_SCREEN); const file = resolve(tmp, `${kind}-${locale}-${slide.no}.html`); writeFileSync(file, html); await page.setViewportSize(size); await page.goto(`file://${file}`); await page.screenshot({ path: resolve(out, `${slide.no}.png`) }); }
       console.log(`✓ ${kind}/${storeLocale(locale)}: ${out}`);
       if (kind === 'play') {
         // 두 사이트가 같은 이미지를 쓰므로 한 번만 줄이고 나머지 폴더에는 복사한다.

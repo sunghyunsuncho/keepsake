@@ -107,7 +107,7 @@
 
 ## 5. 스크린샷 문구
 
-6.9인치(iPhone) 필수, 6.5인치는 6.9인치로 대체 가능. Play는 휴대전화 스크린샷 2~8장. 문구의 기준은 `store-assets/slides.ts`이고, 고치면 `npm run generate:all`로 다시 만든다.
+6.9인치(iPhone) 필수, 6.5인치는 6.9인치로 대체 가능. 앱이 iPad를 지원하므로(`supportsTablet`) iPad 13인치도 필요하다. iPad는 iPhone 화면을 늘리지 않고 iPad 시뮬레이터에서 따로 찍은 같은 8장을 쓴다. Play는 휴대전화 스크린샷 2~8장. 문구의 기준은 `store-assets/slides.ts`이고, 고치면 `npm run generate:all`로 다시 만든다 (iPhone·iPad 캡처 원본이 모두 있어야 한다).
 
 | 순서 | 화면 | 큰 문구 | 작은 문구 |
 |---|---|---|---|

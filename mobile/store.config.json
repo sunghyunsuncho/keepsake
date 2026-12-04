@@ -23,7 +23,7 @@
         "marketingUrl": "https://keepsake.atelierlabs.co.kr",
         "supportUrl": "https://keepsake.atelierlabs.co.kr",
         "privacyPolicyUrl": "https://keepsake.atelierlabs.co.kr/legal/privacy-policy",
-        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/6.5-inch/01.png", "../store-assets/output/appstore/6.5-inch/02.png", "../store-assets/output/appstore/6.5-inch/03.png", "../store-assets/output/appstore/6.5-inch/04.png", "../store-assets/output/appstore/6.5-inch/05.png", "../store-assets/output/appstore/6.5-inch/06.png", "../store-assets/output/appstore/6.5-inch/07.png", "../store-assets/output/appstore/6.5-inch/08.png"] }
+        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/6.5-inch/01.png", "../store-assets/output/appstore/6.5-inch/02.png", "../store-assets/output/appstore/6.5-inch/03.png", "../store-assets/output/appstore/6.5-inch/04.png", "../store-assets/output/appstore/6.5-inch/05.png", "../store-assets/output/appstore/6.5-inch/06.png", "../store-assets/output/appstore/6.5-inch/07.png", "../store-assets/output/appstore/6.5-inch/08.png"], "APP_IPAD_PRO_3GEN_129": ["../store-assets/output/appstore/13-inch/01.png", "../store-assets/output/appstore/13-inch/02.png", "../store-assets/output/appstore/13-inch/03.png", "../store-assets/output/appstore/13-inch/04.png", "../store-assets/output/appstore/13-inch/05.png", "../store-assets/output/appstore/13-inch/06.png", "../store-assets/output/appstore/13-inch/07.png", "../store-assets/output/appstore/13-inch/08.png"] }
       },
       "en-US": {
         "title": "Keepsake - Albums & Memories",
@@ -35,7 +35,7 @@
         "marketingUrl": "https://keepsake.atelierlabs.co.kr",
         "supportUrl": "https://keepsake.atelierlabs.co.kr",
         "privacyPolicyUrl": "https://keepsake.atelierlabs.co.kr/en/legal/privacy-policy",
-        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/en-US/6.5-inch/01.png", "../store-assets/output/appstore/en-US/6.5-inch/02.png", "../store-assets/output/appstore/en-US/6.5-inch/03.png", "../store-assets/output/appstore/en-US/6.5-inch/04.png", "../store-assets/output/appstore/en-US/6.5-inch/05.png", "../store-assets/output/appstore/en-US/6.5-inch/06.png", "../store-assets/output/appstore/en-US/6.5-inch/07.png", "../store-assets/output/appstore/en-US/6.5-inch/08.png"] }
+        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/en-US/6.5-inch/01.png", "../store-assets/output/appstore/en-US/6.5-inch/02.png", "../store-assets/output/appstore/en-US/6.5-inch/03.png", "../store-assets/output/appstore/en-US/6.5-inch/04.png", "../store-assets/output/appstore/en-US/6.5-inch/05.png", "../store-assets/output/appstore/en-US/6.5-inch/06.png", "../store-assets/output/appstore/en-US/6.5-inch/07.png", "../store-assets/output/appstore/en-US/6.5-inch/08.png"], "APP_IPAD_PRO_3GEN_129": ["../store-assets/output/appstore/en-US/13-inch/01.png", "../store-assets/output/appstore/en-US/13-inch/02.png", "../store-assets/output/appstore/en-US/13-inch/03.png", "../store-assets/output/appstore/en-US/13-inch/04.png", "../store-assets/output/appstore/en-US/13-inch/05.png", "../store-assets/output/appstore/en-US/13-inch/06.png", "../store-assets/output/appstore/en-US/13-inch/07.png", "../store-assets/output/appstore/en-US/13-inch/08.png"] }
       },
       "ja": {
         "title": "Keepsake - 思い出の記録・共有",
@@ -47,7 +47,7 @@
         "marketingUrl": "https://keepsake.atelierlabs.co.kr",
         "supportUrl": "https://keepsake.atelierlabs.co.kr",
         "privacyPolicyUrl": "https://keepsake.atelierlabs.co.kr/en/legal/privacy-policy",
-        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/ja/6.5-inch/01.png", "../store-assets/output/appstore/ja/6.5-inch/02.png", "../store-assets/output/appstore/ja/6.5-inch/03.png", "../store-assets/output/appstore/ja/6.5-inch/04.png", "../store-assets/output/appstore/ja/6.5-inch/05.png", "../store-assets/output/appstore/ja/6.5-inch/06.png", "../store-assets/output/appstore/ja/6.5-inch/07.png", "../store-assets/output/appstore/ja/6.5-inch/08.png"] }
+        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/ja/6.5-inch/01.png", "../store-assets/output/appstore/ja/6.5-inch/02.png", "../store-assets/output/appstore/ja/6.5-inch/03.png", "../store-assets/output/appstore/ja/6.5-inch/04.png", "../store-assets/output/appstore/ja/6.5-inch/05.png", "../store-assets/output/appstore/ja/6.5-inch/06.png", "../store-assets/output/appstore/ja/6.5-inch/07.png", "../store-assets/output/appstore/ja/6.5-inch/08.png"], "APP_IPAD_PRO_3GEN_129": ["../store-assets/output/appstore/ja/13-inch/01.png", "../store-assets/output/appstore/ja/13-inch/02.png", "../store-assets/output/appstore/ja/13-inch/03.png", "../store-assets/output/appstore/ja/13-inch/04.png", "../store-assets/output/appstore/ja/13-inch/05.png", "../store-assets/output/appstore/ja/13-inch/06.png", "../store-assets/output/appstore/ja/13-inch/07.png", "../store-assets/output/appstore/ja/13-inch/08.png"] }
       }
     }
   }

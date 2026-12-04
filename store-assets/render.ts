@@ -3,11 +3,16 @@ import { pathToFileURL } from 'node:url';
 
 export const PLAY_SIZE = { width: 1620, height: 2880 };
 export const IOS_SIZE = { width: 1242, height: 2688 };
+export const IPAD_SIZE = { width: 2064, height: 2752 }; // iPad 13" (App Store Connect APP_IPAD_PRO_3GEN_129 슬롯)
 // Vernissage 스토어 스크린샷과 같은 거의 흰 단색 배경. 공개 웹 갤러리에서도 두 앱이 같은 톤으로 보인다.
 const SLIDE_BACKGROUND = '#F7F7F8';
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-export function renderSlide(slide: Slide, rawPath: string, total: number, size: { width: number; height: number }, lang: string) {
+// 프레임 안에 넣는 캡처 원본의 화면 비율. iPhone 캡처(raw/)와 iPad Pro 13" 캡처(raw-ipad/).
+export const PHONE_SCREEN = '1290/2796';
+export const IPAD_SCREEN = '2064/2752';
+
+export function renderSlide(slide: Slide, rawPath: string, total: number, size: { width: number; height: number }, lang: string, screen = PHONE_SCREEN) {
   const scale = Math.min(size.width / PLAY_SIZE.width, size.height / PLAY_SIZE.height);
   const px = (n: number) => Math.round(n * scale);
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>
@@ -15,9 +20,9 @@ export function renderSlide(slide: Slide, rawPath: string, total: number, size: 
     .canvas{width:${size.width}px;height:${size.height}px;padding:${px(120)}px ${px(90)}px ${px(90)}px;display:flex;flex-direction:column;background:${SLIDE_BACKGROUND}}
     .number{font-size:${px(34)}px;letter-spacing:.16em;color:#CD5837;font-weight:700}.title{font-size:${px(74)}px;line-height:1.22;font-weight:600;margin-top:${px(36)}px}.accent{font-size:${px(104)}px;line-height:1.14;font-weight:800;margin-top:${px(12)}px;color:#16212B;letter-spacing:-.035em}.desc{font-size:${px(44)}px;line-height:1.42;color:#5F6A75;margin-top:${px(30)}px}
     :lang(ko) :is(.title,.accent,.desc){word-break:keep-all} :lang(ja) :is(.title,.accent,.desc){word-break:auto-phrase}
-    /* 휴대폰은 문구 아래 남은 높이를 모두 쓴다. 폭은 화면 비율로 정해지고 가운데 둔다. */
+    /* 휴대폰(iPad는 iPad 화면 비율)은 문구 아래 남은 높이를 모두 쓴다. 폭은 화면 비율로 정해지고 가운데 둔다. */
     .stage{flex:1;min-height:0;display:flex;justify-content:center;margin-top:${px(64)}px}
-    .phone{height:100%;max-width:100%;aspect-ratio:1290/2796;padding:${px(14)}px;border-radius:${px(84)}px;background:#16191D;box-shadow:0 ${px(32)}px ${px(80)}px rgba(22,33,43,.25);overflow:hidden}.phone img{width:100%;height:100%;display:block;object-fit:cover;border-radius:${px(70)}px}
+    .phone{height:100%;max-width:100%;aspect-ratio:${screen};padding:${px(14)}px;border-radius:${px(84)}px;background:#16191D;box-shadow:0 ${px(32)}px ${px(80)}px rgba(22,33,43,.25);overflow:hidden}.phone img{width:100%;height:100%;display:block;object-fit:cover;border-radius:${px(70)}px}
   </style></head><body><main class="canvas"><div class="number">${slide.no} / ${String(total).padStart(2, '0')}</div><div class="title">${escape(slide.title)}</div><div class="accent">${escape(slide.accent)}</div><div class="desc">${escape(slide.description)}</div><div class="stage"><div class="phone"><img src="${pathToFileURL(rawPath).href}"></div></div></main></body></html>`;
 }
 
