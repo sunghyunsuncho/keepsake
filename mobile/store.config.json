@@ -3,6 +3,15 @@
   "apple": {
     "version": "1.0.1",
     "copyright": "2026 Atelier Labs.",
+    "categories": ["PHOTO_AND_VIDEO", "LIFESTYLE"],
+    "release": { "automaticRelease": false },
+    "review": {
+      "firstName": "Sunghyun",
+      "lastName": "Cho",
+      "email": "atelierlabs.kr@gmail.com",
+      "phone": "+82-10-5266-3234",
+      "notes": "Keepsake works without an account. Selecting photos and videos, writing notes, albums, the album map, and cleanup are available without signing in. Signing in with Apple or Google backs up notes, places, and albums, and allows users to join shared albums. Shared albums are invite-only. Members can report photos, comments, or members and block people. Account deletion is available in Settings > Cloud > Delete account. The app reads location coordinates already embedded in photos to suggest a place name; it does not request the device's current location. Secure Storage subscriptions are not yet available."
+    },
     "info": {
       "ko": {
         "title": "Keepsake - 추억 기록·앨범 공유",
@@ -14,7 +23,7 @@
         "marketingUrl": "https://keepsake.atelierlabs.co.kr",
         "supportUrl": "https://keepsake.atelierlabs.co.kr",
         "privacyPolicyUrl": "https://keepsake.atelierlabs.co.kr/legal/privacy-policy",
-        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/6.5-inch/01.png", "../store-assets/output/appstore/6.5-inch/02.png", "../store-assets/output/appstore/6.5-inch/03.png", "../store-assets/output/appstore/6.5-inch/04.png", "../store-assets/output/appstore/6.5-inch/05.png", "../store-assets/output/appstore/6.5-inch/06.png"] }
+        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/6.5-inch/01.png", "../store-assets/output/appstore/6.5-inch/02.png", "../store-assets/output/appstore/6.5-inch/03.png", "../store-assets/output/appstore/6.5-inch/04.png", "../store-assets/output/appstore/6.5-inch/05.png", "../store-assets/output/appstore/6.5-inch/06.png", "../store-assets/output/appstore/6.5-inch/07.png", "../store-assets/output/appstore/6.5-inch/08.png"] }
       },
       "en-US": {
         "title": "Keepsake - Albums & Memories",
@@ -26,7 +35,7 @@
         "marketingUrl": "https://keepsake.atelierlabs.co.kr",
         "supportUrl": "https://keepsake.atelierlabs.co.kr",
         "privacyPolicyUrl": "https://keepsake.atelierlabs.co.kr/en/legal/privacy-policy",
-        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/en-US/6.5-inch/01.png", "../store-assets/output/appstore/en-US/6.5-inch/02.png", "../store-assets/output/appstore/en-US/6.5-inch/03.png", "../store-assets/output/appstore/en-US/6.5-inch/04.png", "../store-assets/output/appstore/en-US/6.5-inch/05.png", "../store-assets/output/appstore/en-US/6.5-inch/06.png"] }
+        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/en-US/6.5-inch/01.png", "../store-assets/output/appstore/en-US/6.5-inch/02.png", "../store-assets/output/appstore/en-US/6.5-inch/03.png", "../store-assets/output/appstore/en-US/6.5-inch/04.png", "../store-assets/output/appstore/en-US/6.5-inch/05.png", "../store-assets/output/appstore/en-US/6.5-inch/06.png", "../store-assets/output/appstore/en-US/6.5-inch/07.png", "../store-assets/output/appstore/en-US/6.5-inch/08.png"] }
       },
       "ja": {
         "title": "Keepsake - 思い出の記録・共有",
@@ -38,7 +47,7 @@
         "marketingUrl": "https://keepsake.atelierlabs.co.kr",
         "supportUrl": "https://keepsake.atelierlabs.co.kr",
         "privacyPolicyUrl": "https://keepsake.atelierlabs.co.kr/en/legal/privacy-policy",
-        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/ja/6.5-inch/01.png", "../store-assets/output/appstore/ja/6.5-inch/02.png", "../store-assets/output/appstore/ja/6.5-inch/03.png", "../store-assets/output/appstore/ja/6.5-inch/04.png", "../store-assets/output/appstore/ja/6.5-inch/05.png", "../store-assets/output/appstore/ja/6.5-inch/06.png"] }
+        "screenshots": { "APP_IPHONE_65": ["../store-assets/output/appstore/ja/6.5-inch/01.png", "../store-assets/output/appstore/ja/6.5-inch/02.png", "../store-assets/output/appstore/ja/6.5-inch/03.png", "../store-assets/output/appstore/ja/6.5-inch/04.png", "../store-assets/output/appstore/ja/6.5-inch/05.png", "../store-assets/output/appstore/ja/6.5-inch/06.png", "../store-assets/output/appstore/ja/6.5-inch/07.png", "../store-assets/output/appstore/ja/6.5-inch/08.png"] }
       }
     }
   }
