@@ -68,18 +68,11 @@ async function seedStoreDemo(db: SQLiteDatabase, reset: boolean) {
   // 앨범 화면은 메모·장소가 사진과 함께 보이는 이야기 보기로 캡처한다.
   await setSetting(db, 'album_zoom', 'story');
   const seeded = (await listCustomAlbums(db)).some((album) => album.title === demo.albums[0].title);
-  if (seeded && !reset) return showCleanupCandidates(db);
+  const assets = await findDemoAssets(photos);
+  // 로그인하면 Cloud에서 받은 앨범으로 데모가 이미 있는 것처럼 보이지만, 정리 후보는 기기 설정이라 비어 있을 수 있다.
+  // 정리 화면이 비지 않게 남기지 않은 데모 사진으로 다시 채운다.
+  if (seeded && !reset) return setCleanupCandidates(db, photos, assets);
 
-  const permission = await MediaLibrary.getPermissionsAsync(false, ['photo']);
-  if (!permission.granted) throw new Error('스토어 데모 사진 권한이 필요합니다.');
-  // iOS 사진첩은 넣은 사진의 이름을 IMG_0001.JPG처럼 바꾸므로, 사진마다 다르게 적은 촬영 시각으로 찾는다.
-  const page = await MediaLibrary.getAssetsAsync({ first: 1000, mediaType: [MediaLibrary.MediaType.photo] });
-  const byTime = new Map(page.assets.map((asset) => [asset.creationTime, asset]));
-  const assets = new Map<string, MediaLibrary.Asset>();
-  for (const photo of photos) {
-    const asset = byTime.get(Date.parse(photo.takenAt));
-    if (asset) assets.set(photo.file, asset);
-  }
   const missing = photos.filter((photo) => !assets.has(photo.file)).map((photo) => photo.file);
   if (missing.length > 0) throw new Error(`데모 사진을 먼저 넣어주세요 (make demo-photos): ${missing.join(', ')}`);
 
@@ -139,11 +132,27 @@ async function seedStoreDemo(db: SQLiteDatabase, reset: boolean) {
   await setSetting(db, 'missed_photo_ids', []);
   await setSetting(db, 'picking_album_id', null);
   await setSetting(db, 'on_this_day_hidden', null);
-  await setSetting(
-    db,
-    'cleanup_candidate_ids',
-    photos.filter((photo) => photo.keep === false).map((photo) => assets.get(photo.file)!.id),
-  );
+  await setCleanupCandidates(db, photos, assets);
+}
+
+async function findDemoAssets(photos: DemoPhoto[]) {
+  const permission = await MediaLibrary.getPermissionsAsync(false, ['photo']);
+  if (!permission.granted) throw new Error('스토어 데모 사진 권한이 필요합니다.');
+  // iOS 사진첩은 넣은 사진의 이름을 IMG_0001.JPG처럼 바꾸므로, 사진마다 다르게 적은 촬영 시각으로 찾는다.
+  const page = await MediaLibrary.getAssetsAsync({ first: 1000, mediaType: [MediaLibrary.MediaType.photo] });
+  const byTime = new Map(page.assets.map((asset) => [asset.creationTime, asset]));
+  const assets = new Map<string, MediaLibrary.Asset>();
+  for (const photo of photos) {
+    const asset = byTime.get(Date.parse(photo.takenAt));
+    if (asset) assets.set(photo.file, asset);
+  }
+  return assets;
+}
+
+/** 남기지 않은 데모 사진을 정리 후보로 두고, 딥링크로 바로 여는 정리 화면에도 넘긴다. */
+async function setCleanupCandidates(db: SQLiteDatabase, photos: DemoPhoto[], assets: Map<string, MediaLibrary.Asset>) {
+  const ids = photos.filter((photo) => photo.keep === false).flatMap((photo) => assets.get(photo.file)?.id ?? []);
+  await setSetting(db, 'cleanup_candidate_ids', ids);
   await showCleanupCandidates(db);
 }
 
