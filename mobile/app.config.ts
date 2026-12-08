@@ -9,6 +9,7 @@ import {
   withAndroidManifest,
   withAndroidStyles,
   withGradleProperties,
+  withPodfile,
   type ConfigPlugin,
 } from 'expo/config-plugins';
 
@@ -22,6 +23,33 @@ const withGradleMemory: ConfigPlugin = (config) =>
     const existing = mod.modResults.find((item) => item.type === 'property' && item.key === key);
     if (existing && existing.type === 'property') existing.value = GRADLE_JVM_ARGS;
     else mod.modResults.push({ type: 'property', key, value: GRADLE_JVM_ARGS });
+    return mod;
+  });
+
+// Xcode 27부터는 iOS 15 미만을 지정한 Pod 타깃(SDWebImage, Sentry, GoogleSignIn 등의 리소스 번들)이
+// 경고가 아니라 에러가 되어 archive가 실패한다. 앱의 deploymentTarget(expo-build-properties)보다 낮은 Pod만 올린다.
+const PODS_MIN_TARGET_MARKER = '# keepsake: raise pod deployment targets';
+const withPodsMinDeploymentTarget: ConfigPlugin = (config) =>
+  withPodfile(config, (mod) => {
+    const podfile = mod.modResults.contents;
+    if (podfile.includes(PODS_MIN_TARGET_MARKER)) return mod;
+    const anchor = /(\n([ \t]*)post_install do \|installer\|\n)/;
+    if (!anchor.test(podfile)) throw new Error('Podfile post_install block not found');
+    mod.modResults.contents = podfile.replace(
+      anchor,
+      (_match, line: string, indent: string) =>
+        `${line}${indent}  ${PODS_MIN_TARGET_MARKER}
+${indent}  min_target = podfile_properties['ios.deploymentTarget'] || '15.1'
+${indent}  installer.pods_project.targets.each do |target|
+${indent}    target.build_configurations.each do |build_config|
+${indent}      current = build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+${indent}      if current.nil? || Gem::Version.new(current) < Gem::Version.new(min_target)
+${indent}        build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_target
+${indent}      end
+${indent}    end
+${indent}  end
+`,
+    );
     return mod;
   });
 
@@ -137,13 +165,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     : (config.plugins ?? []).filter(
         (plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) !== '@sentry/react-native/expo',
       );
-  return withGradleMemory(
-    withAndroidAccentColor(
-      withOptionalHardwareFeatures({
-        ...(config as ExpoConfig),
-        android,
-        plugins: [...plugins, ...googlePlugin, ...adsPlugins],
-      }),
+  return withPodsMinDeploymentTarget(
+    withGradleMemory(
+      withAndroidAccentColor(
+        withOptionalHardwareFeatures({
+          ...(config as ExpoConfig),
+          android,
+          plugins: [...plugins, ...googlePlugin, ...adsPlugins],
+        }),
+      ),
     ),
   );
 };
