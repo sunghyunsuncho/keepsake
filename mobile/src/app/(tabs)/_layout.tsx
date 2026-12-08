@@ -49,21 +49,21 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t('choosePhotos'),
-          tabBarIcon: ({ color, focused }) => <ImagesIcon size={TAB_ICON_SIZE} color={color} weight={focused ? 'fill' : 'light'} />,
+          tabBarIcon: ({ color, focused }) => <ImagesIcon size={TAB_ICON_SIZE} color={color as string} weight={focused ? 'fill' : 'light'} />,
         }}
       />
       <Tabs.Screen
         name="album"
         options={{
           title: t('deviceLibrary'),
-          tabBarIcon: ({ color, focused }) => <BookOpenIcon size={TAB_ICON_SIZE} color={color} weight={focused ? 'fill' : 'light'} />,
+          tabBarIcon: ({ color, focused }) => <BookOpenIcon size={TAB_ICON_SIZE} color={color as string} weight={focused ? 'fill' : 'light'} />,
         }}
       />
       <Tabs.Screen
         name="cloud-library"
         options={{
           title: t('secureLibrary'),
-          tabBarIcon: ({ color, focused }) => <CloudIcon size={TAB_ICON_SIZE} color={color} weight={focused ? 'fill' : 'light'} />,
+          tabBarIcon: ({ color, focused }) => <CloudIcon size={TAB_ICON_SIZE} color={color as string} weight={focused ? 'fill' : 'light'} />,
         }}
       />
       <Tabs.Screen
@@ -71,7 +71,7 @@ export default function TabsLayout() {
         options={{
           title: t('settings'),
           tabBarIcon: ({ color, focused }) => (
-            <GearSixIcon size={TAB_ICON_SIZE} color={color} weight={focused ? 'fill' : 'light'} />
+            <GearSixIcon size={TAB_ICON_SIZE} color={color as string} weight={focused ? 'fill' : 'light'} />
           ),
         }}
       />

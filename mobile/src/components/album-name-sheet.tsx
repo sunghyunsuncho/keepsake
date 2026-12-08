@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,7 +36,7 @@ export function AlbumNameSheet({
   const theme = useTheme();
   const { language } = useTranslation();
   const [title, setTitle] = useState(initial);
-  const input = useRef<TextInput>(null);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   useEffect(() => {
     if (visible) setTitle(initial);
   }, [visible, initial]);
@@ -121,7 +121,7 @@ export function useSheetBottomInset(active: boolean) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: {
     marginTop: 'auto',
     padding: Spacing.four,

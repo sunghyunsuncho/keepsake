@@ -1,5 +1,5 @@
 import { existingIds, favoriteIds, trashPhotos } from '@modules/photo-meta';
-import * as MediaLibrary from 'expo-media-library';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import { Platform } from 'react-native';
 
 import type { SQLiteDatabase } from 'expo-sqlite';

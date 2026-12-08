@@ -162,7 +162,7 @@ export function AlbumCoverSheet<T extends { id: string }>({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { marginTop: 'auto', padding: Spacing.four, paddingBottom: Spacing.five, gap: Spacing.three, borderTopLeftRadius: Spacing.four, borderTopRightRadius: Spacing.four },
   option: { flexDirection: 'row', padding: Spacing.three, borderRadius: Spacing.three },
   emojis: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

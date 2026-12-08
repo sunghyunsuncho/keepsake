@@ -1,5 +1,5 @@
 import { CaretDownIcon, CheckIcon, GlobeSimpleIcon } from 'phosphor-react-native';
-import { useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -16,7 +16,7 @@ export function LanguageMenu() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const { language, setLanguage, t } = useTranslation();
-  const trigger = useRef<View>(null);
+  const trigger = useRef<ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
 
   // 모달은 화면 전체 기준으로 그리므로, 버튼의 창 좌표를 재서 그 바로 아래에 목록을 둔다.

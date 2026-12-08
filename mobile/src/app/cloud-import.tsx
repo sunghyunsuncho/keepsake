@@ -407,7 +407,7 @@ function ChooseRecords() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  fill: { ...StyleSheet.absoluteFillObject },
+  fill: { ...StyleSheet.absoluteFill },
   header: { gap: Spacing.one, padding: Spacing.three },
   checked: { backgroundColor: 'rgba(0,0,0,0.2)', alignItems: 'flex-end', padding: Spacing.one },
   content: { padding: Spacing.four, gap: Spacing.four, paddingBottom: Spacing.five },

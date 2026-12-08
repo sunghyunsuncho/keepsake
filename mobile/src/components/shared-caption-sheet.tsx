@@ -93,7 +93,7 @@ export function SharedCaptionSheet({ albumId, item, onClose }: { albumId: string
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: {
     marginTop: 'auto',
     padding: Spacing.four,

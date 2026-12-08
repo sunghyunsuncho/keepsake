@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto';
-import * as MediaLibrary from 'expo-media-library';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { readCaptureOffset } from '@modules/photo-meta';

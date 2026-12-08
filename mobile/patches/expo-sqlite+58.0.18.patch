@@ -1,22 +1,23 @@
 diff --git a/node_modules/expo-sqlite/build/hooks.js b/node_modules/expo-sqlite/build/hooks.js
-index 4ae8836..7349bc6 100644
+index b2b3a19..44f2150 100644
 --- a/node_modules/expo-sqlite/build/hooks.js
 +++ b/node_modules/expo-sqlite/build/hooks.js
-@@ -128,9 +128,6 @@ function getDatabaseAsync({ databaseName, directory, options, assetSource, onIni
+@@ -133,9 +133,7 @@ function getDatabaseAsync({ databaseName, directory, options, assetSource, onIni
+     }
      let promise;
      if (databaseInstance?.promise != null) {
-         promise = databaseInstance.promise
--            .then((db) => {
+-        promise = databaseInstance.promise.then((db)=>{
 -            db.closeAsync();
--        })
-             .then(() => {
+-        }).then(()=>{
++        promise = databaseInstance.promise.then(()=>{
              return openDatabaseWithInitAsync({
                  databaseName,
+                 directory,
 diff --git a/node_modules/expo-sqlite/src/hooks.tsx b/node_modules/expo-sqlite/src/hooks.tsx
-index 11bab02..2b422d2 100644
+index 99e9ce4..389ffb5 100644
 --- a/node_modules/expo-sqlite/src/hooks.tsx
 +++ b/node_modules/expo-sqlite/src/hooks.tsx
-@@ -265,9 +265,7 @@ function getDatabaseAsync({
+@@ -272,9 +272,7 @@ function getDatabaseAsync({
    let promise: Promise<SQLiteDatabase>;
    if (databaseInstance?.promise != null) {
      promise = databaseInstance.promise

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -79,7 +79,7 @@ function MomentEditor({ moment }: { moment: Moment }) {
   // iOS 전체 화면은 ScrollView의 automaticallyAdjustKeyboardInsets가 맞추므로 0이다.
   const keyboardInset = useKeyboardInset();
   // 비운 뒤에도 메모 칸이 키보드 아래에 남지 않게, 메모를 쓰는 중이면 메모 칸 위쪽이 보이도록 스크롤한다.
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const fieldsY = useRef(0);
   const memoY = useRef(0);
   const [memoFocused, setMemoFocused] = useState(false);

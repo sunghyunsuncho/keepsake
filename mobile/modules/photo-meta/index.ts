@@ -1,4 +1,4 @@
-import { requireNativeModule } from 'expo-modules-core';
+import { requireNativeModule } from 'expo';
 
 // 사진의 좌표를 주소로 바꾸고, 원본 EXIF에서 촬영 시간대를 읽는 로컬 네이티브 모듈.
 // 위치 권한 없이 동작한다 (기기 위치가 아니라 사진에 이미 들어 있는 좌표를 쓴다).
@@ -52,7 +52,7 @@ export type WindowFrame = { x: number; y: number; width: number; height: number 
 
 const PhotoMeta = requireNativeModule<PhotoMetaNative>('PhotoMeta');
 
-export function reverseGeocode(latitude: number, longitude: number, localeId: string, atMs: number) {
+export function reverseGeocode(latitude: number, longitude: number, localeId: string, atMs: number): Promise<GeocodedPlace | null> {
   return PhotoMeta.reverseGeocode(latitude, longitude, localeId, atMs);
 }
 

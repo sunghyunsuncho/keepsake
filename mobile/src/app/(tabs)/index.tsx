@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlashList, type ViewToken } from '@shopify/flash-list';
-import type { Asset } from 'expo-media-library';
+import type { Asset } from 'expo-media-library/legacy';
 import { router, useNavigation } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';

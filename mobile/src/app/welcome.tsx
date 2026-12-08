@@ -10,7 +10,7 @@ import {
   NotePencilIcon,
   ShieldCheckIcon,
 } from 'phosphor-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -54,7 +54,7 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { t } = useTranslation();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [page, setPage] = useState(0);
   const last = page === PAGES.length - 1;
 
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   bar: { height: 8, borderRadius: 4 },
 
   cloudWrap: { alignItems: 'center', gap: Spacing.two },
-  cloudShield: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', paddingTop: 14 },
+  cloudShield: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', paddingTop: 14 },
   people: { flexDirection: 'row' },
   person: { width: 32, height: 32, borderRadius: 16, borderWidth: 3 },
 

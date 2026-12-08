@@ -1,8 +1,8 @@
 diff --git a/node_modules/expo-media-library/android/src/main/java/expo/modules/medialibrary/assets/AssetUtils.kt b/node_modules/expo-media-library/android/src/main/java/expo/modules/medialibrary/assets/AssetUtils.kt
-index 917d0cc..02ca314 100644
+index d278e6f..fb269d1 100644
 --- a/node_modules/expo-media-library/android/src/main/java/expo/modules/medialibrary/assets/AssetUtils.kt
 +++ b/node_modules/expo-media-library/android/src/main/java/expo/modules/medialibrary/assets/AssetUtils.kt
-@@ -124,7 +124,10 @@ fun putAssetsInfo(
+@@ -130,7 +130,10 @@ suspend fun putAssetsInfo(
        putString("mediaType", exportMediaType(mediaType))
        putLong("width", width.toLong())
        putLong("height", height.toLong())

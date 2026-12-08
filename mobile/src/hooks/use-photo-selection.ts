@@ -1,4 +1,4 @@
-import type { Asset } from 'expo-media-library';
+import type { Asset } from 'expo-media-library/legacy';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useMemo, useRef, useState } from 'react';
 

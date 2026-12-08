@@ -105,7 +105,7 @@ export function DeviceAlbumGuide({ visible, onClose }: { visible: boolean; onClo
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: {
     marginTop: 'auto',
     padding: Spacing.four,

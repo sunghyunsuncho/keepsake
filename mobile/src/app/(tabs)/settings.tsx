@@ -2,7 +2,7 @@ import * as Application from 'expo-application';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Updates from 'expo-updates';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CloudArrowUpIcon, FileTextIcon, FlagIcon, GlobeSimpleIcon, LockIcon, ProhibitIcon, ImageSquareIcon, LightbulbIcon, ListChecksIcon, ShieldCheckIcon, SignInIcon, SlidersHorizontalIcon, UserIcon } from 'phosphor-react-native';
 
@@ -48,7 +48,7 @@ export default function SettingsScreen() {
   const ads = useAds();
   const appLock = useAppLock();
 
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [offsets, setOffsets] = useState<Partial<Record<SectionKey, number>>>({});
   const offset = section ? offsets[section] : undefined;
   useEffect(() => {

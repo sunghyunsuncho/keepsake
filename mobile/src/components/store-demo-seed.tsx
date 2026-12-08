@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as Linking from 'expo-linking';
-import * as MediaLibrary from 'expo-media-library';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSQLiteContext } from 'expo-sqlite';
 

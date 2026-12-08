@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import type { Asset } from 'expo-media-library';
+import type { Asset } from 'expo-media-library/legacy';
 import type { ReactNode } from 'react';
 import {
   Pressable,
@@ -277,7 +277,7 @@ export function Centered({ children, style }: { children: ReactNode; style?: Sty
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  fill: { ...StyleSheet.absoluteFillObject },
+  fill: { ...StyleSheet.absoluteFill },
   centered: {
     flex: 1,
     alignItems: 'center',

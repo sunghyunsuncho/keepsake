@@ -32,7 +32,6 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.atelierlabs.keepsake",
-      "edgeToEdgeEnabled": true,
       "intentFilters": [
         {
           "action": "VIEW",
@@ -118,7 +117,7 @@
         "expo-build-properties",
         {
           "ios": {
-            "deploymentTarget": "15.5"
+            "deploymentTarget": "16.4"
           },
           "android": {
             "enableMinifyInReleaseBuilds": true,
@@ -132,7 +131,6 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "newArchEnabled": true,
     "runtimeVersion": {
       "policy": "appVersion"
     },

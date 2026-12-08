@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
-import type { Asset } from 'expo-media-library';
+import type { Asset } from 'expo-media-library/legacy';
 import { router, Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useRef, useState } from 'react';
