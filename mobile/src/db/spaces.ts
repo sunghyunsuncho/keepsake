@@ -14,7 +14,8 @@ import { clearCloudDisplayCache } from '@/lib/storage';
 
 // 기록을 두는 공간은 기기 안의 DB 파일로 나눈다.
 // Local(keepsake.db)은 로그인과 무관한 이 기기의 기록이고, 계정 공간(keepsake-account-<id>.db)은 그 계정 Cloud의
-// 기기 사본이다. 오프라인에서도 볼 수 있고, 서로 섞이지 않는다.
+// 기기 사본이다. 오프라인에서도 볼 수 있다. 계정 공간에는 이 기기 기록을 같은 id로 비춰 두어(db/mirror.ts)
+// 로그인해도 기기 사진첩이 그대로 보이고, 그 계정에 백업할지는 계정마다 따로 정한다.
 
 const MOVE_BATCH = 100;
 

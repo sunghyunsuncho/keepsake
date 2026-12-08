@@ -26,6 +26,8 @@ export function RecordBackupRows() {
   const { language } = useTranslation();
   const session = useCloudSession();
   const { account, running, problem, lastSyncedAt } = useCloudState();
+  // 이 계정에 이 기기 기록을 백업하지 않기로 했으면 알린다 (기록 백업 행은 계정의 기록만 맞추므로).
+  const { data: settings } = useDbQuery(() => getSettings(db), [db]);
   if (!session) return null;
 
   return (
@@ -41,6 +43,7 @@ export function RecordBackupRows() {
         <SettingsRow
           label="기기 기록 백업하기"
           icon={CloudArrowUpIcon}
+          value={settings?.device_backup === 'off' ? '꺼져 있어요' : null}
           onPress={() => router.push({ pathname: '/cloud-import', params: { all: '1' } })}
         />
       )}

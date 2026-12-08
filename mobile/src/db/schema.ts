@@ -181,7 +181,29 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE moments ADD COLUMN cloud_quality TEXT;
   `,
+  // 17: on_device: 이 기기의 기록·앨범인지 (0|1). 기기 사진첩은 로그인과 관계없이 이 기기 기록을 보여 주므로
+  // 계정 공간은 이 기기 기록을 같은 id로 비춰 두고(db/mirror.ts), 다른 기기에서 받은 행은 0이다.
+  // 계정 공간의 기존 행은 모두 계정의 것이라 0으로 둔다 (ACCOUNT_SPACE_MIGRATIONS).
+  // sync_state에 'device'(이 기기에만 두고 이 계정에는 백업하지 않음)가 생긴다.
+  `
+  ALTER TABLE moments ADD COLUMN on_device INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE albums ADD COLUMN on_device INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE review_sessions ADD COLUMN on_device INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
+
+/** 계정 공간 DB에만 더 하는 마이그레이션 (MIGRATIONS의 같은 번호 항목과 한 트랜잭션에서). */
+const ACCOUNT_SPACE_MIGRATIONS: Record<number, string> = {
+  16: `
+  UPDATE moments SET on_device = 0;
+  UPDATE albums SET on_device = 0;
+  UPDATE review_sessions SET on_device = 0;
+  `,
+};
+
+function isAccountDatabasePath(path: string) {
+  return ACCOUNT_DATABASE_PATTERN.test(path.split('/').pop() ?? '');
+}
 
 export async function migrateDb(db: SQLiteDatabase) {
   // Fast Refresh·공간 전환 때 이전 연결이 WAL 정리를 끝내기 전이면 PRAGMA/ALTER가 잠깐 잠긴다.
@@ -203,10 +225,12 @@ async function migrateDbOnce(db: SQLiteDatabase) {
   await db.execAsync(`PRAGMA journal_mode = 'wal'; PRAGMA busy_timeout = 5000;`);
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
+  const accountSpace = isAccountDatabasePath(db.databasePath);
 
   for (let version = current; version < MIGRATIONS.length; version++) {
     await db.withExclusiveTransactionAsync(async (txn) => {
       await txn.execAsync(MIGRATIONS[version]);
+      if (accountSpace && ACCOUNT_SPACE_MIGRATIONS[version]) await txn.execAsync(ACCOUNT_SPACE_MIGRATIONS[version]);
       // PRAGMA는 바인딩 파라미터를 받지 않는다. version은 내부 정수라 안전하다.
       await txn.execAsync(`PRAGMA user_version = ${version + 1}`);
     });
