@@ -40,7 +40,7 @@ const withPodsMinDeploymentTarget: ConfigPlugin = (config) =>
       anchor,
       (_match, line: string, indent: string) =>
         `${line}${indent}  ${PODS_MIN_TARGET_MARKER}
-${indent}  min_target = podfile_properties['ios.deploymentTarget'] || '15.1'
+${indent}  min_target = podfile_properties['ios.deploymentTarget'] || '16.4'
 ${indent}  installer.pods_project.targets.each do |target|
 ${indent}    target.build_configurations.each do |build_config|
 ${indent}      current = build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']

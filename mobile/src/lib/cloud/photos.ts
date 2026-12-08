@@ -348,7 +348,7 @@ async function uploadOne(db: SQLiteDatabase, { id, variant }: PendingUpload) {
             : makeImage(sourceUri, width, height, IMAGE_SIZES[variant], variant === 'display' ? imageMetadata(row) : undefined))
         : video
           ? new File(sourceUri)
-          : copyToUploadDir(sourceUri, info.filename);
+          : await copyToUploadDir(sourceUri, info.filename);
   try {
     await uploadFile(id, variant, file, video);
   } finally {
@@ -392,10 +392,11 @@ async function uploadThumbFromCloud(id: string, width: number | null, height: nu
 }
 
 // 사진첩 파일을 직접 올리면 올리는 동안 사진첩이 파일을 바꿀 수 있어(편집, iCloud) 잠깐 복사해 둔다.
-function copyToUploadDir(sourceUri: string, filename: string) {
+async function copyToUploadDir(sourceUri: string, filename: string) {
   const ext = extensionOf(filename) ?? extensionOf(sourceUri) ?? 'jpg';
   const file = new File(cacheDir('upload'), `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`);
-  new File(sourceUri).copy(file);
+  // copy()·move()는 비동기다 (SDK 56). 기다리지 않으면 다 복사되지 않은 파일을 올린다.
+  await new File(sourceUri).copy(file);
   return file;
 }
 
@@ -670,7 +671,7 @@ async function saveOrFindPhoto(row: DownloadableMoment, includeEfficient: boolea
   const filename = downloadedFilename(row, ext, variant);
   const named = new File(dir, filename);
   if (named.exists) named.delete();
-  file.move(named);
+  await file.move(named);
   try {
     // 예전 효율 보관 JPEG에는 EXIF가 없을 수 있다. 기록에 둔 값으로 내려받는 파일에는 채운다.
     if (variant === 'display' && row.media_type === 'photo') await writeImageMetadata(named.uri, imageMetadata(row)).catch(() => {});
@@ -739,7 +740,7 @@ export async function downloadTo(id: string, variant: Variant, destination: File
     throw new Error('받은 사진 크기가 달라요');
   }
   if (destination.exists) destination.delete();
-  partial.move(destination);
+  await partial.move(destination);
   return info.extension;
 }
 

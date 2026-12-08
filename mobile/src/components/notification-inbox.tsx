@@ -4,6 +4,10 @@ import { AppState } from 'react-native';
 
 import { recordNotifications } from '@/db/notifications';
 
+// 앱을 쓰는 동안 받은 알림은 배너로 띄우지 않고 알림 내역(종)에만 남긴다.
+// SDK 58부터는 처리기를 두지 않으면 포그라운드에서도 배너가 뜨므로, null로 예전처럼 띄우지 않게 한다.
+Notifications.setNotificationHandler(null);
+
 function entryOf(notification: Notifications.Notification) {
   const { content, identifier } = notification.request;
   const url = content.data?.url;

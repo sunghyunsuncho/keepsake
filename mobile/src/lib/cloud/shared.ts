@@ -99,10 +99,11 @@ let sharedListMemory: { userId: string; generation: number; albums: SharedAlbumS
 
 function saveSharedAlbumsCache(userId: string, albums: SharedAlbumSummary[]) {
   sharedListMemory = { userId, generation: cacheGeneration(), albums };
+  // write()는 비동기다 (SDK 58). 캐시라 쓰지 못해도 다음에 서버에서 받으면 된다.
   try {
-    new File(cacheDir(SHARED_LIST_CACHE), `${userId}.json`).write(JSON.stringify(albums));
+    new File(cacheDir(SHARED_LIST_CACHE), `${userId}.json`).write(JSON.stringify(albums)).catch(() => {});
   } catch {
-    // 캐시라 쓰지 못해도 다음에 서버에서 받으면 된다.
+    // 디렉터리를 만들지 못한 경우 등
   }
 }
 
@@ -582,7 +583,7 @@ async function saveItems(
       // 사진첩이 형식을 확장자로 판단하므로 받은 형식의 확장자를 붙인다. 이름은 사진첩에서 알아보기 쉽게 촬영 시각으로 짓는다.
       const named = new File(dir, `${savedFileName(item)}.${info.extension}`);
       if (named.exists) named.delete();
-      partial.move(named);
+      await partial.move(named);
       try {
         // 이전 앱 버전이 올린 표시용 JPEG도 내려받을 때는 기록에 둔 촬영 정보로 EXIF를 채운다.
         if (variant === 'display' && item.media_type === 'photo' && item.taken_at) {
@@ -636,7 +637,7 @@ export function sharedImageUri(albumId: string, itemId: string, variant: 'displa
       if (!file.exists) {
         const partial = new File(file.parentDirectory, `${itemId}.jpg.partial`);
         await File.downloadFileAsync(await sharedItemUrl(albumId, itemId, variant), partial, { idempotent: true });
-        partial.move(file);
+        await partial.move(file);
       }
       return file.uri;
     })().finally(() => imageDownloads.delete(key));
