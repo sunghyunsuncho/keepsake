@@ -118,10 +118,11 @@ const auth: Middleware = {
       const body = (await response.clone().json().catch(() => null)) as { detail?: unknown } | null;
       await sessionLostHandler?.(userId, body?.detail === ACCOUNT_UNAVAILABLE);
       // 정리하는 사이 새로 로그인했으면 그 세션은 지우지 않는다.
-      if (session?.accessToken !== accessToken) return response;
+      if (session?.accessToken !== accessToken) return;
       await saveSession(null);
     }
-    return response;
+    // Expo의 fetch 응답은 전역 Response의 인스턴스가 아니다. 응답을 바꾸지 않을 때는
+    // 반환하지 않아 openapi-fetch가 기존 응답을 그대로 사용하게 한다.
   },
 };
 
