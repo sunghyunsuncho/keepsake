@@ -210,25 +210,69 @@ Android의 OS Geocoder(Google)도 개발자가 받는 데이터가 아니므로 
 
 ## 8. 심사 메모 (App Review Information)
 
+2026-12-07 1.0.1(2) 첫 제출이 Guideline 2.1 (Information Needed)로 돌아왔다. Apple이 요구한 6가지(화면 녹화, 목적·대상, 사용 방법·로그인 정보, 외부 서비스, 지역 차이, 규제·권리 서류)를 모두 아래 Notes에 담는다. 이 빌드는 결제가 꺼져 있다(`EXPO_PUBLIC_PURCHASES_ENABLED` 없음, [billing-setup.md](billing-setup.md) §5). 그래서 심사자는 데모 계정(관리자 화면에서 '구독 회원 10GB (무상 제공)')으로 안전 보관·공유 앨범을 본다. 결제를 열면 데모 계정 대신 샌드박스 결제 방법을 적고, 4번 목록에 App Store In-App Purchase와 RevenueCat을 더한다.
+
+제출 전에 채울 것: `{{데모 비밀번호}}` (이 문서에 남기지 말고 App Store Connect에만 넣는다). 초대 코드 PHFVM92R은 2026-12-07에 만들었고 7일 동안 쓸 수 있으니, 2026-12-14 이후 다시 제출하면 새로 만든다. 영상은 App Review Information의 첨부 파일로 올린다. Notes 칸은 4,000자까지 받는다.
+
 ```
-Keepsake works without an account. All core features (selecting photos and videos,
-writing memos, albums, album map, cleanup) are available for free and store data only on the device.
+1. SCREEN RECORDING
+Attached. Recorded on iPad (A16), iPadOS 26.5, build 1.0.1 (2), from app launch: choosing photos, notes, albums and map, cleanup, sign-in, shared album (comment, report, block), and account deletion.
 
-Signing in with Apple or Google (free) backs up notes, places, and albums,
-and lets people join shared albums by invite code.
+2. PURPOSE AND AUDIENCE
+Keepsake helps people keep the few photos that matter out of the hundreds they take. Users pick photos worth keeping, add a short note, and organize them into albums and a map. Unkept photos can be cleared when the user chooses. Shared albums let families, such as parents and their children, view and add photos together.
+Audience: general consumers.
 
-Keepsake Secure Storage is an optional auto-renewing subscription that keeps
-the photos and videos in secure albums and lets the subscriber create a
-shared album. Invited members can view and add photos without subscribing.
-Shared albums are invite-only. Members can comment on photos. They can report
-a photo (flag button in the full-screen viewer), a comment (the … button next
-to it), or a member (Manage album > Members), and block people, which hides
-their photos and comments for the blocker in every shared album.
-Blocked people can be managed in Settings > Account > Blocked people.
-Reports are reviewed by our team, who can remove the photo, the comment, or the member.
-Account deletion: Settings > Cloud > Delete account.
+3. HOW TO USE THE APP
+No account is needed. Allow photo library access on first launch. Choosing photos, notes, albums, map and cleanup are free and stored only on the device.
 
-Demo account for Cloud: {{심사용 Apple 샌드박스 계정 또는 데모 로그인 방법}}
-The app reads location coordinates already embedded in photos to suggest
-a place name. It never requests the device's current location.
+Demo account (Sign in with Google):
+Email: atelierlabs.test.kr@gmail.com
+Password: {{데모 비밀번호}}
+Secure Storage is turned on for this account at no charge, and it is a member of the shared album "Our story". To join another, enter invite code PHFVM92R in Secure Library > Join with code.
+
+Each account has its own space. After sign-in, the app shows that account's albums. Albums made before sign-in stay on the device and appear again after sign-out. Nothing is deleted.
+
+Shared albums are invite-only:
+- Report a photo: full-screen view > flag button
+- Report a comment: "..." next to it
+- Report or remove a member: Manage album > Members
+- Block: from the same menus. Unblock in Settings > Account > Blocked people
+We review reports within 24 hours and remove the content or member.
+
+Account deletion: Settings > Cloud > Delete account. It deletes all data on our server.
+
+No paid content in this version. Subscription buttons show "coming soon". The subscription will be submitted with its In-App Purchases in a later version.
+Ads: users without Secure Storage see an AdMob banner, after the App Tracking Transparency prompt.
+
+4. EXTERNAL SERVICES
+- Sign in with Apple, Google Sign-In: login
+- Our API server (Railway, PostgreSQL): backup, shared albums
+- Cloudflare R2: photo file storage
+- Google AdMob: ads
+- Sentry: crash reports
+- Apple MapKit and geocoder: map and place names from photo GPS data (no current location)
+No AI or payment services.
+
+5. REGIONAL DIFFERENCES
+The app works the same in all regions. Localized in Korean, English and Japanese.
+
+6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL
+Not applicable. All photos are the user's own.
 ```
+
+### 화면 녹화 순서 (실제 기기, 최신 OS, TestFlight 빌드)
+
+2026-12-07 iPad (A16), iPadOS 26.5에서 녹화했다.
+
+설정 → 제어 센터에 '화면 기록'을 넣고, 마이크는 끈다. 처음 실행부터 보이도록 앱을 지운 뒤 TestFlight에서 다시 설치하고 녹화를 시작한다. 데모 사진은 개인 사진이 아닌 것만 둔다 (`scripts/store_demo_photos.py`, `store-assets/README.md`). 3~5분이면 충분하다.
+
+1. 홈 화면에서 Keepsake 실행 → 첫 화면, 사진 접근 허용 (ATT 창이 뜨면 그대로 보여 준다)
+2. 고르기: 사진 몇 장 남기기 → 메모 쓰기 → 장소가 채워진 것 보여 주기
+3. 앨범 만들기 → 사진 담기 → 이야기 보기 → 앨범 지도
+4. 정리: 남기지 않은 사진 → 지우기 확인 창까지 (실제로 지울지는 선택)
+5. 설정 → 로그인 → Google로 데모 계정 로그인 → 기록 백업
+6. 안전 사진첩 → 공유 앨범 열기 → 사진 보기 → 댓글 달기
+7. 사진 신고(깃발) → 댓글 신고(…) → 구성원 신고·차단 → 설정 → 계정 → 차단한 사람에서 차단 풀기
+8. [코드로 참여]에 초대 코드 입력 화면 보여 주기
+9. 구독 버튼을 눌러 '준비하고 있어요'가 뜨는 것 보여 주기 (결제가 없는 버전이라는 근거)
+10. 설정 → Cloud → 계정 삭제 → 끝까지 진행 (녹화용 별도 계정으로. 데모 계정을 지우면 심사자가 못 쓴다)
