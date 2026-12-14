@@ -43,7 +43,7 @@ cp mobile/.env.example mobile/.env
 | `./set-ip.sh` | 실기기용으로 API·S3 주소를 Mac LAN IP로 변경 (`--local`로 되돌림) |
 | `make api` | API 서버를 포그라운드로 실행 (`./start.sh` 대신 직접 띄울 때) |
 | `make mobile` | Expo 개발 서버 실행 (포트 18082) |
-| `make ios` | iOS 시뮬레이터용 개발 빌드 설치 (네이티브 패키지·`app.json`·`mobile/modules`가 바뀌었을 때) |
+| `make ios` | iOS 27.2 iPhone 17e 개발 빌드 설치 (네이티브 패키지·`app.json`·`mobile/modules`가 바뀌었을 때) |
 | `make icons` | `mobile/assets/source/keepsake_icon.png`로 아이콘·스플래시 재생성 |
 | `make test` | 백엔드 테스트 |
 | `make lint` | 백엔드·scripts ruff + 모바일 타입 체크·린트 |
@@ -52,6 +52,11 @@ cp mobile/.env.example mobile/.env
 | `make up` / `make down` | 인프라만 시작 / 종료 |
 
 백엔드 API를 바꾸면 `make api-types`를 실행해서 모바일 타입을 갱신한다. 잊으면 `make test`의 `test_openapi`가 실패한다.
+
+Xcode 27부터는 Simulator 앱 대신 Device Hub에서 가상 기기를 부팅한다. `make ios`는 이름이 iPhone 17e인 시뮬레이터에 빌드하고,
+스크린샷·데모 사진 도구는 부팅된 기기의 UDID를 사용한다. 같은 이름의 시뮬레이터가 여럿이면 이름만으로는 어느 기기인지 정해지지 않으므로
+`make ios SIMULATOR_UDID=<UDID>`처럼 UDID로 고른다. 여러 시뮬레이터가 켜져 있을 때 사진을 넣을 기기도
+`make demo-photos SOURCE=~/Desktop SIMULATOR_UDID=<UDID>`처럼 지정한다 (UDID는 `xcrun simctl list devices booted`).
 
 이용약관과 개인정보처리방침의 게시 원본은 atelierlabs 저장소의 `sites/keepsake/legal/`(영어는 `sites/keepsake/en/legal/`)에 있다. 앱과 스토어는 `keepsake.atelierlabs.co.kr`의 공개 페이지를 사용한다.
 

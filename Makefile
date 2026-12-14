@@ -40,9 +40,10 @@ api-types:
 mobile:
 	cd mobile && npx expo start --port $(METRO_PORT)
 
-# iOS 시뮬레이터용 개발 빌드 설치 (네이티브 설정·패키지가 바뀌었을 때만)
+# iOS 시뮬레이터용 개발 빌드 설치 (네이티브 설정·패키지가 바뀌었을 때만).
+# 기본은 이름이 iPhone 17e인 시뮬레이터. 같은 이름이 여럿이면 SIMULATOR_UDID=<UDID>로 정확히 고른다.
 ios:
-	cd mobile && npx expo run:ios --port $(METRO_PORT)
+	cd mobile && npx expo run:ios --device "$(or $(SIMULATOR_UDID),iPhone 17e)" --port $(METRO_PORT)
 
 # mobile/assets/source/keepsake_icon.png → 앱 아이콘·스플래시·스토어 아이콘
 icons:
@@ -50,7 +51,7 @@ icons:
 
 # 스토어 스크린샷용 데모 사진을 부팅된 iOS 시뮬레이터 사진첩에 넣는다 (store-assets/README.md)
 demo-photos:
-	uv run --with pillow --with piexif python -I scripts/store_demo_photos.py --source "$(SOURCE)"
+	uv run --with pillow --with piexif python -I scripts/store_demo_photos.py --source "$(SOURCE)" $(if $(SIMULATOR_UDID),--device "$(SIMULATOR_UDID)",)
 
 # 데모 공유 앨범에 가족 구성원과 그들이 담은 사진을 넣는다. API 서버가 떠 있어야 한다 (store-assets/README.md)
 demo-family:

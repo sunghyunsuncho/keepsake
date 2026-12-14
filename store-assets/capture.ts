@@ -45,7 +45,7 @@ async function assertDevServer() {
 
 await assertDevServer();
 const devices = bootedDevices().filter((item) => requestedDevice === 'all' || item.kind === requestedDevice);
-if (!devices.length) throw new Error(`부팅된 ${requestedDevice === 'all' ? 'iPhone·iPad' : requestedDevice === 'ipad' ? 'iPad' : 'iPhone'} 시뮬레이터가 없습니다. 앱과 데모를 준비한 시뮬레이터를 먼저 실행하세요.`);
+if (!devices.length) throw new Error(`부팅된 ${requestedDevice === 'all' ? 'iPhone·iPad' : requestedDevice === 'ipad' ? 'iPad' : 'iPhone'} 시뮬레이터가 없습니다. Xcode 27 이상에서는 Device Hub에서 기기를 부팅하고, 앱과 데모를 준비한 뒤 다시 실행하세요.`);
 for (const device of devices) {
   console.log(`■ ${device.name} → ${RAW_DIRS[device.kind]}/`);
   useDevice(device.udid);

@@ -63,7 +63,7 @@
   "scripts": {
     "start": "expo start --port 18082",
     "android": "expo run:android --port 18082",
-    "ios": "expo run:ios --port 18082",
+    "ios": "expo run:ios --device \"${SIMULATOR_UDID:-iPhone 17e}\" --port 18082",
     "lint": "expo lint",
     "postinstall": "patch-package",
     "eas-build-on-success": "node scripts/report-build-version.js",
