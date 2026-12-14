@@ -21,11 +21,21 @@ export async function appleSignInAvailable() {
 
 export class SignInCancelled extends Error {}
 
+/** Apple 로그인 창이 실패로 끝났다. Google 오류 판별(isErrorWithCode)은 code만 보면 참이라 Apple 오류도 걸리므로 따로 감싼다. */
+class AppleSignInError extends Error {
+  constructor(readonly code: string) {
+    super(`Apple sign-in failed (${code})`);
+  }
+}
+
 /** 로그인 실패를 사용자에게 보여줄 문장으로 바꾼다. 서버가 꺼져 있는 것과 Google 설정 문제를 구분해 알린다. */
 export function describeSignInError(e: unknown) {
   if (e instanceof CloudError) {
     if (e.status === 401) return '로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.';
     return '서버가 로그인을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+  if (e instanceof AppleSignInError) {
+    return { ko: `Apple 로그인에 실패했어요 (${e.code}).`, en: `Apple sign-in failed (${e.code}).`, ja: `Appleでのログインに失敗しました（${e.code}）。` }[getCurrentLanguage()];
   }
   if (isErrorWithCode(e)) {
     if (e.code === statusCodes.IN_PROGRESS) return '이미 로그인하는 중이에요.';
@@ -46,8 +56,9 @@ async function appleCredential(): Promise<Credential> {
       requestedScopes: [AppleAuthentication.AppleAuthenticationScope.EMAIL],
     });
   } catch (e) {
-    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') throw new SignInCancelled();
-    throw e;
+    const code = typeof e === 'object' && e !== null && 'code' in e && typeof e.code === 'string' ? e.code : 'ERR_UNKNOWN';
+    if (code === 'ERR_REQUEST_CANCELED') throw new SignInCancelled();
+    throw new AppleSignInError(code);
   }
   if (!credential.identityToken) throw new Error('Apple 로그인 정보를 받지 못했어요');
   return { provider: 'apple', identityToken: credential.identityToken, email: credential.email };
