@@ -239,7 +239,7 @@ class UserEvent:      id, user_id, event_type, entity_ref, properties, platform,
 - **구현 메모:**
   - 사진은 앱에 복사하지 않는다 (2026-10-30, DB 버전 5). 기록은 기기 사진첩 사진 id(`source_asset_id`)와 그릴 주소(`source_uri`, iOS `ph://`)만 갖고, 사진첩·상세 화면은 기기 사진첩 원본을 그대로 그린다 (`mobile/src/components/moment-photo.tsx`). 그리지 못하면 `source_missing`으로 표시하고, Cloud에 사진이 있으면 Cloud 사진을 보여준다. 버전 4까지 쓰던 사진 사본(`<document>/library`)은 마이그레이션 때 지운다.
   - 장소 자동 채우기: 완료 후 사진 좌표를 주소로 바꿔 비어 있는 장소 칸을 채운다 (iOS는 Apple, Android는 OS Geocoder). 사진에 이미 있는 좌표만 쓰므로 위치 권한은 받지 않는다. 좌표가 Apple/Google 지오코딩 서버로 전송되므로 개인정보처리방침에 적는다 (Phase 3).
-  - 촬영지 시간대: 원본 EXIF `OffsetTimeOriginal`을 `taken_tz_offset`(분)으로 저장하고, 없으면 지오코딩 결과의 시간대로 채운다. 날짜·시각은 촬영지 기준으로 보여준다. 둘 다 로컬 네이티브 모듈 `mobile/modules/photo-meta`.
+  - 촬영지 시간대: 원본 EXIF `OffsetTimeOriginal`을 `taken_tz_offset`(분)으로 저장하고, 없으면 지오코딩 결과의 시간대로 채운다. 날짜·시각은 촬영지 기준으로 보여준다. 촬영지 날짜가 기기 시간대의 날짜와 다르면 날짜 옆에 `(GMT-8)`처럼 촬영지 시간대를 적고, 표시가 없으면 기기 시간대 날짜다. 둘 다 로컬 네이티브 모듈 `mobile/modules/photo-meta`.
   - 고르기 = '새로 찍은 사진': `settings.review_cursor`(여기까지 찍은 사진은 이미 봤다) 이후의 사진을 오래된 것부터 날짜별로 이어서 보여준다. 스크롤해서 화면에 절반 이상 보인 사진까지를 '봤다'로 치고, [남기기] 또는 [여기까지 봤어요]를 누를 때 지점을 옮긴다. 미래 시각이 찍힌 사진 때문에 지점이 앞서 나가지 않도록 현재 시각을 넘지 않게 한다. 처음 실행 때 시작 지점(오늘/1주/한 달/날짜)을 고르고, 설정에서 다시 정할 수 있다. 날짜별로 다시 보는 화면은 `/day`.
   - ~~알려진 한계: 지점보다 이전 시각으로 나중에 추가된 사진은 고르기에 나타나지 않는다.~~ → Phase 3 '놓친 사진'으로 해결
   - `albums`/`album_moments` 테이블은 만들어 두었고, 시간순 사진첩은 moments를 날짜순으로 바로 보여준다. 여행·주제 사진첩은 Phase 4. (Phase 3에서 사용자가 만드는 앨범을 붙였다)

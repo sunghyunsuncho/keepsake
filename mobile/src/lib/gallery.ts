@@ -1,6 +1,6 @@
 import type { Moment } from '@/db/moments';
 import type { AlbumSortOrder, AlbumZoom, AppLanguage } from '@/db/settings';
-import { formatDay, formatMonth, localDateKey } from '@/lib/dates';
+import { formatDay, formatMonth, formatOffset, localDateKey } from '@/lib/dates';
 import { photoCount } from '@/lib/i18n';
 
 // 앨범 화면의 줄 목록. 당긴 정도(zoom)에 따라 같은 기록을 다르게 묶는다.
@@ -69,6 +69,20 @@ function tileRows<T extends Dated>(items: Keyed<T>[], columns: number, keyPrefix
     });
   }
   return rows;
+}
+
+/**
+ * 날짜 머리글. 기록은 촬영지 날짜로 묶으므로, 이 기기 시간대로는 다른 날인 사진이 있으면
+ * 어느 시간대의 날짜인지 붙인다 ("2011년 3월 12일 토 (GMT-8)").
+ */
+function dayTitle<T extends Dated>(key: string, items: Keyed<T>[]) {
+  const zones = new Set<string>();
+  for (const { moment } of items) {
+    // 촬영지 날짜(key)는 이미 계산해 두었으니, 시간대를 아는 기록만 이 기기 날짜와 비교한다 (dates.ts captureZoneLabel과 같은 규칙).
+    const offset = moment.taken_tz_offset;
+    if (offset !== null && offset !== undefined && localDateKey(moment.taken_at) !== key) zones.add(formatOffset(offset));
+  }
+  return zones.size ? `${formatDay(key)} (${[...zones].join(', ')})` : formatDay(key);
 }
 
 /** 많으면 고르게 count장을 뽑는다 (처음과 끝 포함). */
@@ -140,7 +154,7 @@ export function galleryRows<T extends Dated>(
       rows.push({
         type: 'header',
         key: `d-${day.key}`,
-        title: formatDay(day.key),
+        title: dayTitle(day.key, day.items),
         sticky: false,
         firstDay: day.key,
       });

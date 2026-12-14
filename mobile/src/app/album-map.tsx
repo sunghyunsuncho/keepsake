@@ -17,7 +17,7 @@ import { formatFullDate } from '@/lib/dates';
 import { photoCount, useTranslation } from '@/lib/i18n';
 import { mapsAvailable } from '@/lib/maps';
 
-type Point = { id: string; lat: number; lng: number; takenAt: string; placeName?: string | null };
+type Point = { id: string; lat: number; lng: number; takenAt: string; tzOffset: number | null; placeName?: string | null };
 type MarkerPoint = Point & { count: number };
 
 /** 앨범 안에서 위치가 남아 있는 사진만 Apple 사진 앱처럼 지도 위에서 본다. */
@@ -92,7 +92,7 @@ function AlbumMap({
                   {renderPreview(point)}
                   <View style={styles.calloutText}>
                     <ThemedText type="smallBold" numberOfLines={1}>
-                      {point.count > 1 ? photoCount(language, point.count) : formatFullDate(point.takenAt)}
+                      {point.count > 1 ? photoCount(language, point.count) : formatFullDate(point.takenAt, point.tzOffset)}
                     </ThemedText>
                     {point.placeName && (
                       <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
@@ -141,13 +141,13 @@ function MapLoadError({ shared = false }: { shared?: boolean }) {
 function momentsToPoints(moments: Moment[]): Point[] {
   return moments
     .filter((moment) => validCoordinate(moment.lat, moment.lng))
-    .map((moment) => ({ id: moment.id, lat: moment.lat!, lng: moment.lng!, takenAt: moment.taken_at, placeName: moment.place_name }));
+    .map((moment) => ({ id: moment.id, lat: moment.lat!, lng: moment.lng!, takenAt: moment.taken_at, tzOffset: moment.taken_tz_offset, placeName: moment.place_name }));
 }
 
 function sharedItemsToPoints(items: SharedItem[]): Point[] {
   return items
     .filter((item) => item.taken_at && validCoordinate(item.lat, item.lng))
-    .map((item) => ({ id: item.id, lat: item.lat!, lng: item.lng!, takenAt: item.taken_at!, placeName: null }));
+    .map((item) => ({ id: item.id, lat: item.lat!, lng: item.lng!, takenAt: item.taken_at!, tzOffset: item.taken_tz_offset, placeName: null }));
 }
 
 function validCoordinate(lat: number | null, lng: number | null) {

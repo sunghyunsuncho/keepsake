@@ -7,6 +7,34 @@ export function setDateLanguage(language: 'ko' | 'en' | 'ja') {
   dateLanguage = language;
 }
 
+// Intl.DateTimeFormat은 만드는 데 비용이 커서, 앨범 격자처럼 칸마다 날짜를 만드는 화면을 위해 언어·형식별로 한 번만 만든다.
+// 포맷터는 만들 때의 기기 시간대를 기억하므로, 앱이 켜진 채 시간대가 바뀌어도 날짜가 밀리지 않게 UTC로 고정하고
+// 보여 줄 날짜는 calendarDate()로 그 날의 UTC 0시를 만들어 넘긴다.
+const FORMATS = {
+  day: { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' },
+  dayWithYear: { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' },
+  shortDate: { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' },
+  month: { year: 'numeric', month: 'long', timeZone: 'UTC' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(kind: keyof typeof FORMATS) {
+  const key = `${dateLanguage}:${kind}`;
+  let cached = formatters.get(key);
+  if (!cached) {
+    cached = new Intl.DateTimeFormat(DATE_LOCALES[dateLanguage], FORMATS[kind]);
+    formatters.set(key, cached);
+  }
+  return cached;
+}
+
+/** 달력 날짜(연·월(0부터)·일)를 UTC 포맷터에 넘길 값으로. */
+function calendarDate(year: number, month: number, day: number) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  return date;
+}
+
 function pad(n: number) {
   return String(n).padStart(2, '0');
 }
@@ -75,15 +103,26 @@ export function dayRange(key: string) {
 }
 
 export function formatDay(key: string) {
-  const date = parseDateKey(key);
-  const options: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric', weekday: 'short' };
-  if (date.getFullYear() !== new Date().getFullYear()) options.year = 'numeric';
-  return new Intl.DateTimeFormat(DATE_LOCALES[dateLanguage], options).format(date);
+  const [year, month, day] = key.split('-').map(Number);
+  return formatter(year !== new Date().getFullYear() ? 'dayWithYear' : 'day').format(calendarDate(year, month - 1, day));
 }
 
-export function formatFullDate(iso: string, offset?: number | null) {
+/**
+ * 촬영지 날짜가 이 기기 시간대의 날짜와 다르면 촬영지 시간대("GMT-8"), 같으면 null.
+ * 날짜는 시간대 표시가 없으면 이 기기 시간대 기준이다 (사진 고르기·앨범 기간). 기록은 촬영지 날짜로 보여 주므로,
+ * 같은 사진이 화면마다 다른 날짜로 보이는 경우에만 어느 시간대인지 적는다.
+ */
+function captureZoneLabel(iso: string, offset?: number | null) {
+  if (offset === null || offset === undefined) return null;
+  return localDateKey(iso, offset) === localDateKey(iso) ? null : formatOffset(offset);
+}
+
+/** zone: false는 바로 뒤에 시간대가 붙은 시각(formatTime)이 이어질 때 날짜에 같은 표시를 두 번 붙이지 않으려고 쓴다. */
+export function formatFullDate(iso: string, offset?: number | null, { zone = true }: { zone?: boolean } = {}) {
   const { year, month, day } = wallClock(iso, offset);
-  return new Intl.DateTimeFormat(DATE_LOCALES[dateLanguage], { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(year, month, day));
+  const date = formatter('dayWithYear').format(calendarDate(year, month, day));
+  const label = zone ? captureZoneLabel(iso, offset) : null;
+  return label ? `${date} (${label})` : date;
 }
 
 /** "15:00". 촬영지 시간대가 지금 기기와 다르면 "15:00 (GMT+1)"처럼 시간대를 붙인다. */
@@ -105,10 +144,11 @@ export function formatOffset(offset: number) {
 
 /** 숫자만 쓴 짧은 날짜. "2026. 5. 2." / "5/2/2026" / "2026/5/2" */
 export function formatShortDate(iso: string) {
-  return new Intl.DateTimeFormat(DATE_LOCALES[dateLanguage], { year: 'numeric', month: 'numeric', day: 'numeric' }).format(new Date(iso));
+  const { year, month, day } = wallClock(iso);
+  return formatter('shortDate').format(calendarDate(year, month, day));
 }
 
 export function formatMonth(key: string) {
-  const date = parseDateKey(key);
-  return new Intl.DateTimeFormat(DATE_LOCALES[dateLanguage], { year: 'numeric', month: 'long' }).format(date);
+  const [year, month] = key.split('-').map(Number);
+  return formatter('month').format(calendarDate(year, month - 1, 1));
 }

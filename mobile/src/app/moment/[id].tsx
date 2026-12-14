@@ -208,11 +208,11 @@ function MomentEditor({ moment }: { moment: Moment }) {
           <Pressable
             onPress={() => setEditingDate(true)}
             accessibilityRole="button"
-            accessibilityLabel={`${formatFullDate(moment.taken_at, offset)} ${formatTime(moment.taken_at, offset)}, ${localizeText(language, '바꾸기')}`}
+            accessibilityLabel={`${formatFullDate(moment.taken_at, offset, { zone: false })} ${formatTime(moment.taken_at, offset)}, ${localizeText(language, '바꾸기')}`}
             style={[styles.row, { borderColor: theme.border }]}>
             <Ionicons name="calendar-outline" size={20} color={theme.textSecondary} />
             <ThemedText style={styles.flex}>
-              {formatFullDate(moment.taken_at, offset)} {formatTime(moment.taken_at, offset)}
+              {formatFullDate(moment.taken_at, offset, { zone: false })} {formatTime(moment.taken_at, offset)}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               바꾸기
