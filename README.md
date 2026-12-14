@@ -11,7 +11,7 @@
 
 ```
 backend/   FastAPI (Python 3.13, uv) — 계정, 구독 상태, 백업·동기화
-mobile/    Expo (SDK 54, TypeScript, expo-router) — vernissage와 같은 버전 — iOS / Android 앱
+mobile/    Expo (SDK 58, TypeScript, expo-router) — iOS / Android 앱
   modules/ 앱 안의 로컬 네이티브 모듈 (photo-meta: 사진 좌표 → 주소, 원본 EXIF 시간대, 동영상 변환·파일 해시)
 docs/      계획, 요금제, QA 체크리스트, 스토어 등록 정보(store/)
 ```

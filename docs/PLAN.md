@@ -17,7 +17,7 @@
 | 백업 화질 | 안전 앨범마다 원본 보관(사진·동영상 원본 + 표시용) 또는 효율 보관(사진 표시용, 동영상 720p 보관본 + 표시용) 선택. 효율 보관 사진에도 촬영 시각·날짜·가능한 GPS 메타데이터를 남긴다. 사진마다 따로 고를 수도 있다 (앨범 화질보다 먼저) |
 | 구독 만료 후 | 즉시 사진·동영상 업로드 중단, 30일 동안 보관 파일 읽기·다운로드만 허용, 이후 파일 삭제. 기록 백업은 로그인 기능이라 계속된다 |
 | 개발 순서 | Phase 1은 서버 없이 핵심 루프부터 검증 |
-| 모바일 SDK | Expo SDK 54 (vernissage와 동일). SDK 56 이상은 현재 Xcode 26.1에서 빌드되지 않음 |
+| 모바일 SDK (2026-12-14) | Expo SDK 58, Xcode 27. iOS 27 SDK로 빌드한 앱은 UIScene 생명주기가 있어야 실행되므로 SDK 54로 만든 1.0.1(5)는 iOS 27에서 켜자마자 종료돼 심사에서 거절됐다. iOS 빌드는 SDK 58 소스로 만든다 |
 | 고르기 방식 | 필름 한 롤을 넘겨 보듯, 지난번에 살펴본 다음 사진부터 이어서 보여준다. 지난 사진은 오래된 순서로 세로 스크롤하며 연도·월·일 중 고른 밀도로 다시 고른다 |
 | 고르기 확정 | 사진을 누르면 '고른 상태'만 되고, [남기기]를 눌러야 기록이 된다 |
 | 사진·동영상 보관 (2026-10-30, 2026-11-08) | 남긴 파일을 앱에 복사하지 않는다. 기록은 기기 사진첩의 원본을 가리키기만 한다. 기기 사진첩에서 지우면 Local 기록의 파일도 보이지 않고, 원본을 지키는 것은 Cloud의 역할이다. 사진을 덜 쌓게 돕는 앱이 사본으로 용량을 늘리지 않기 위해서다 |
@@ -199,7 +199,7 @@ class UserEvent:      id, user_id, event_type, entity_ref, properties, platform,
 ## 5. 기술 스택
 
 **모바일 `/mobile`**
-- Expo SDK 54 (vernissage와 동일, 현재 Xcode 26.1에서 빌드 가능한 버전), expo-router, TypeScript
+- Expo SDK 58 (Xcode 27, iOS 27 SDK), expo-router, TypeScript
 - `expo-media-library`, `expo-image`, `expo-image-manipulator`, `expo-file-system`, `expo-sqlite`(+ Drizzle 선택), `expo-secure-store`, `expo-notifications`, `expo-apple-authentication`, Google 로그인, `react-native-purchases`
 - 로컬 네이티브 모듈 `mobile/modules/photo-meta`: 사진 좌표 → 주소(iOS Apple, Android OS Geocoder), 원본 EXIF의 촬영 시간대, 큰 파일의 MD5 계산과 동영상 효율 보관본 생성. 위치 권한 없이 동작
 - FlashList, TanStack Query(Phase 2 서버 API용. 로컬 DB 읽기는 자체 `useDbQuery`)
@@ -393,7 +393,7 @@ Local 사용자는 서버 계정이 없어 지금은 아무것도 수집하지 �
 
 - **사진 권한 거부·부분 허용:** 부분 허용 상태에서도 동작하고, "사진 추가 선택" 버튼 제공
 - **대용량 갤러리 성능:** 날짜 범위 조회, 썸네일만 로드, FlashList
-- **SDK 버전 뒤처짐:** SDK 54는 최신보다 뒤처져 있다. 출시 전(또는 스토어가 새 Xcode를 요구할 때) vernissage와 함께 Xcode와 SDK를 올린다
+- **SDK 버전 뒤처짐:** 새 iOS·Xcode가 나오면 앱 실행 방식 요구가 바뀔 수 있다 (iOS 27의 UIScene 요구로 SDK 54 빌드가 실행 직후 종료됨). 스토어 제출 전에 최신 iOS 시뮬레이터에서 출시 빌드가 켜지는지 확인하고, 필요하면 Xcode와 SDK를 함께 올린다
 - **업로드 중단:** 대기열을 SQLite에 저장, 앱 재시작 시 재개, 와이파이 전용 옵션
 - **기기 사진첩에서 원본을 지움:** 이 기기에만 보관한 기록은 사진이 보이지 않고 메모·장소·날짜만 남는다 (설정·상세 화면에서 미리 안내, 안전 보관 안내). 구독 전에 지운 사진은 올릴 수 없다
 - **이 기기에만 보관하는 사용자의 기기 분실·변경:** 기록이 이어지지 않는다 (이 기기 전용). 구독 안내는 강요하지 않는 선에서

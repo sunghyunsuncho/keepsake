@@ -212,6 +212,8 @@ Android의 OS Geocoder(Google)도 개발자가 받는 데이터가 아니므로 
 
 2026-12-07 1.0.1(2) 첫 제출이 Guideline 2.1 (Information Needed)로 돌아왔다. Apple이 요구한 6가지(화면 녹화, 목적·대상, 사용 방법·로그인 정보, 외부 서비스, 지역 차이, 규제·권리 서류)를 모두 아래 Notes에 담는다. 이 빌드는 결제가 꺼져 있다(`EXPO_PUBLIC_PURCHASES_ENABLED` 없음, [billing-setup.md](billing-setup.md) §5). 그래서 심사자는 데모 계정(관리자 화면에서 '구독 회원 10GB (무상 제공)')으로 안전 보관·공유 앨범을 본다. 결제를 열면 데모 계정 대신 샌드박스 결제 방법을 적고, 4번 목록에 App Store In-App Purchase와 RevenueCat을 더한다.
 
+2026-12-14 1.0.1(5)는 Guideline 2.1(a) 실행 직후 종료로 거절됐다 (iPad Air 11-inch M3·iPhone 17 Pro Max, iOS 27.2.1). Expo SDK 54로 만든 빌드라 iOS 27이 요구하는 UIScene 생명주기가 없었다. SDK 58로 다시 빌드했고, 다음 제출부터는 올리기 전에 iOS 27 iPhone·iPad 시뮬레이터에서 출시 빌드가 켜지는지 먼저 확인한다. 다시 제출할 때 1번의 빌드 번호와 녹화 기기도 새 빌드에 맞춘다.
+
 제출 전에 채울 것: `{{데모 비밀번호}}` (이 문서에 남기지 말고 App Store Connect에만 넣는다). 초대 코드 PHFVM92R은 2026-12-07에 만들었고 7일 동안 쓸 수 있으니, 2026-12-14 이후 다시 제출하면 새로 만든다. 영상은 App Review Information의 첨부 파일로 올린다. Notes 칸은 4,000자까지 받는다.
 
 ```
