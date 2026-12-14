@@ -4,7 +4,11 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { notifyChange } from '@/db/changes';
 import { dayRange, localDateKey } from '@/lib/dates';
 
-export type SyncState = 'local_only' | 'pending' | 'synced';
+/**
+ * local_only: 서버에 아직 없음 → pending: 서버에 있지만 고침 → synced.
+ * device: 계정 공간에 비춰 둔 이 기기 기록 중 이 계정에 백업하지 않는 것 (보내지 않는다, db/mirror.ts).
+ */
+export type SyncState = 'local_only' | 'pending' | 'synced' | 'device';
 export type MediaType = 'photo' | 'video';
 
 export type Moment = {
@@ -47,6 +51,8 @@ export type Moment = {
   compact_uploaded: number;
   /** 사진첩 연결을 서버에 보냈는지 (0|1) */
   source_link_synced: number;
+  /** 이 기기에서 남긴 기록인지 (0|1). 계정 공간에서 다른 기기에서 받은 기록은 0이다 (db/mirror.ts). */
+  on_device: number;
 };
 
 export type NewMoment = Pick<
@@ -185,7 +191,7 @@ export async function momentIdsByAsset(db: SQLiteDatabase, assetIds: string[]) {
  */
 let transactionQueue: Promise<unknown> = Promise.resolve();
 export function inTransaction(db: SQLiteDatabase, task: () => Promise<void>) {
-  const run = transactionQueue.then(async () => {
+  return betweenTransactions(async () => {
     await db.execAsync('BEGIN IMMEDIATE');
     try {
       await task();
@@ -196,6 +202,11 @@ export function inTransaction(db: SQLiteDatabase, task: () => Promise<void>) {
       throw error;
     }
   });
+}
+
+/** inTransaction의 트랜잭션 사이에서 실행한다. ATTACH처럼 트랜잭션 안에서 할 수 없는 일에 쓴다. */
+export function betweenTransactions<T>(task: () => Promise<T>): Promise<T> {
+  const run = transactionQueue.then(task);
   transactionQueue = run.catch(() => {});
   return run;
 }

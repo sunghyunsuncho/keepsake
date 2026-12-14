@@ -44,6 +44,13 @@ export type Settings = {
   cloud_relink_state: { library: number; unlinked: number; latest_updated_at: string | null } | null;
   /** 안전 앨범이 생기기 전에 올린 사진을 '이전에 보관한 사진' 앨범에 담았는지 (lib/cloud/photos.ts) */
   cloud_photos_adopted: boolean;
+  /**
+   * 이 기기의 기록을 이 계정에 백업하는지 (계정 공간마다). null: 아직 묻지 않음, 'on': 이 기기에서 남기는 기록을
+   * 이 계정에 자동으로 백업한다 (전에 빼 둔 기록은 빼고), 'off': [나중에]를 골랐다 (db/mirror.ts).
+   */
+  device_backup: 'on' | 'off' | null;
+  /** 이 계정 공간이 이 기기 기록을 비추기 전의 준비(이전 버전 기록 잇기)를 마쳤는지 (db/mirror.ts) */
+  device_mirror_ready: boolean;
   /** 서버 데이터가 지워져 파일을 지울 계정 공간의 user_id */
   retired_spaces: string[];
   /** 남길 기록을 Local로 옮기는 중인 계정 공간의 user_id. 실패하면 다음 실행 때 다시 옮긴다. */
@@ -94,6 +101,8 @@ export const DEFAULT_SETTINGS: Settings = {
   cloud_links_restored: false,
   cloud_relink_state: null,
   cloud_photos_adopted: false,
+  device_backup: null,
+  device_mirror_ready: false,
   retired_spaces: [],
   retiring_spaces: [],
   last_reviewed_at: null,
@@ -119,6 +128,8 @@ const ACCOUNT_KEYS: readonly (keyof Settings)[] = [
   'cloud_links_restored',
   'cloud_relink_state',
   'cloud_photos_adopted',
+  'device_backup',
+  'device_mirror_ready',
 ];
 
 let deviceDb: SQLiteDatabase | null = null;
@@ -185,6 +196,8 @@ const VALIDATORS: Record<keyof Settings, (value: unknown) => boolean> = {
     );
   },
   cloud_photos_adopted: (v) => typeof v === 'boolean',
+  device_backup: (v) => v === null || v === 'on' || v === 'off',
+  device_mirror_ready: (v) => typeof v === 'boolean',
   retired_spaces: (v) => Array.isArray(v) && v.every((id) => typeof id === 'string'),
   retiring_spaces: (v) => Array.isArray(v) && v.every((id) => typeof id === 'string'),
   last_reviewed_at: isIsoOrNull,

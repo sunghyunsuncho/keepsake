@@ -271,9 +271,10 @@ export async function createAlbum(
 ) {
   const id = randomUUID();
   const now = new Date().toISOString();
+  // 안전 앨범은 계정의 것이고, 기기 앨범은 로그인과 관계없이 이 기기 사진첩에 남는다 (db/mirror.ts).
   await db.runAsync(
-    `INSERT INTO albums (id, kind, title, photo_quality, source_album_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO albums (id, kind, title, photo_quality, source_album_id, created_at, updated_at, on_device)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     cloud ? 'cloud' : 'custom',
     title,
@@ -281,6 +282,7 @@ export async function createAlbum(
     cloud?.sourceAlbumId ?? null,
     now,
     now,
+    cloud ? 0 : 1,
   );
   notifyChange();
   return id;

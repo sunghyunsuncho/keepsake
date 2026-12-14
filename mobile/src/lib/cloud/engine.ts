@@ -2,6 +2,7 @@ import * as Network from 'expo-network';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 
+import { flushDeviceMirror, mirrorDevice } from '@/db/mirror';
 import { getSettings, setSetting } from '@/db/settings';
 import { isAccountDb, keepAccountSpace, retireAccountSpace } from '@/db/spaces';
 import { pushDeviceLinks, relinkFromLibrary, restoreDeviceLinks } from '@/lib/cloud/device-links';
@@ -25,7 +26,8 @@ import { hasLocalChanges, pullChanges, pushChanges, resetAccountSpace } from '@/
 
 // Cloud 동기화 한 바퀴: 계정 확인 → 바뀐 기록 push → 다른 기기 변경 pull → 필요 없어진 사진 지우기 → 사진 업로드.
 // 등급: 로그인하지 않으면 Local만 쓰고 백업은 없다. 로그인하면 기록(메모·장소·앨범)을 계정에 백업하고,
-// 구독하면 안전 앨범에 담은 사진까지 보관한다. 계정 공간의 DB만 서버와 맞춘다. Local DB는 사용자가 골라서 복사할 때(cloud/imports.ts)만 Cloud에 들어간다.
+// 구독하면 안전 앨범에 담은 사진까지 보관한다. 계정 공간의 DB만 서버와 맞춘다. 이 기기 기록(Local)은 계정 공간에
+// 비춰 두고(db/mirror.ts), 이 기기를 연결한 계정이나 사용자가 고른 기록만 Cloud에 들어간다 (cloud/imports.ts).
 // 사진 받기는 볼 때 한 장씩 한다 (components/moment-photo.tsx).
 // 화면은 cloudState만 보여주고, 허용 여부는 서버가 준 subscription 값을 그대로 따른다.
 
@@ -156,6 +158,8 @@ async function runOnce(db: SQLiteDatabase, onlyIfLocalChanges: boolean) {
       pushTokenChecked = true;
       registerPushToken({ ask: false });
     }
+    // 이 기기 기록을 계정 공간과 맞춘 뒤에 보낸다 (로그아웃한 동안 남긴 기록도 연결한 계정에 백업한다).
+    await mirrorDevice(db);
     let problem: string | null = null;
     let pushed = 0;
     let uploaded = 0;
@@ -276,7 +280,9 @@ setSessionLostHandler(async (userId, accountGone) => {
   if (!accountGone) return;
   pauses++;
   try {
-    // 다른 기기 등에서 계정이 지워졌다. 먼저 계정 공간을 떠나서, 옮긴 뒤에 그 공간에 새 기록이 쌓이지 않게 한다.
+    // 다른 기기 등에서 계정이 지워졌다. 이 기기 기록을 Local로 마저 옮기고, 계정 공간을 떠나서
+    // 옮긴 뒤에 그 공간에 새 기록이 쌓이지 않게 한다.
+    await flushDeviceMirror().catch(() => {});
     // 앱이 중간에 꺼져도 다음 실행은 Local로 열린다. 그다음 이 기기 사진과 연결된 기록을 남긴다.
     await setCloudSpace(null).catch(() => {});
     await retireAccountSpace(userId).catch(() => {});
@@ -299,6 +305,8 @@ async function endSession() {
   pauses++;
   try {
     await stopSync();
+    // 로그인한 동안 이 기기에서 남기거나 고친 기록을 Local에 마저 옮긴다. 기기 사진첩은 로그아웃해도 그대로다.
+    await flushDeviceMirror().catch(() => {});
     await leaveAccount();
   } finally {
     pauses--;
@@ -317,6 +325,7 @@ export async function deleteAccount() {
       // 앞선 요청의 응답만 놓쳤고 서버에서는 이미 지워졌다. 토큰 만료 같은 다른 401은 실패다.
       if (!(e instanceof CloudError && e.status === 401 && e.message === ACCOUNT_UNAVAILABLE)) throw e;
     }
+    await flushDeviceMirror().catch(() => {});
     // 공간을 먼저 떠난 뒤 옮긴다 (위 세션 상실 처리와 같은 이유).
     // 기기 정리에 실패해도 삭제 실패로 알리지 않는다. 다음 실행 때 다시 옮긴다.
     await setCloudSpace(null).catch(() => {});

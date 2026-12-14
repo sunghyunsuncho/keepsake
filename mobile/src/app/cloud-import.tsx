@@ -25,9 +25,10 @@ import { openSubscription } from '@/lib/cloud/subscribe';
 const COLUMNS = 3;
 const PREVIEW_COUNT = 4;
 
-// 이 기기의 Local 기록을 계정 Cloud에 백업(복사)한다. Local 기록은 그대로 남는다.
+// 이 기기의 기록을 로그인한 계정에 백업한다. 기기 사진첩의 기록은 로그인과 관계없이 그대로 남는다 (db/mirror.ts).
+// 백업하면 이 계정을 이 기기에 연결해 앞으로 남기는 기록도 자동으로 백업한다. 계정마다 따로 정한다.
 // 기록(메모·장소·날짜·사진 연결 정보)만 백업하고 사진 파일은 올리지 않는다. 사진은 구독하고 안전 앨범에 담아야 보관된다.
-// - 로그인 직후(LocalImportPrompt): 아직 묻지 않은 기록 전체를 백업할지 한 번에 묻고, 백업한 뒤 구독 여부에 맞는 다음 단계를 권한다.
+// - 로그인 직후(LocalImportPrompt): 이 계정에 아직 정하지 않았으면 기록 전체를 백업할지 한 번에 묻고, 백업한 뒤 구독 여부에 맞는 다음 단계를 권한다.
 // - 설정 > 기기 기록 백업하기(all=1): 전에 [나중에]를 고른 기록까지 하나씩 골라 백업한다.
 export default function CloudImportScreen() {
   const params = useLocalSearchParams<{ all?: string }>();
@@ -128,10 +129,10 @@ function BackupPrompt() {
           <ThemedText style={styles.title}>기기의 &apos;나의 순간들&apos;을 이 계정에 백업할까요?</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {language === 'en'
-              ? `You kept ${count} on this device before signing in.`
+              ? `${count[0].toUpperCase()}${count.slice(1)} kept on this device ${moments.length === 1 ? 'is' : 'are'} not backed up to this account yet.`
               : language === 'ja'
-                ? `ログイン前にこのデバイスで${count}を残しました。`
-                : `로그인하기 전에 이 기기에서 ${count}를 남겼어요.`}
+                ? `このデバイスで残した${count}が、まだこのアカウントにバックアップされていません。`
+                : `이 기기에 남긴 ${count}가 아직 이 계정에 백업되지 않았어요.`}
           </ThemedText>
         </View>
         <Preview moments={moments} />
@@ -145,6 +146,9 @@ function BackupPrompt() {
             </Included>
           )}
         </View>
+        <ThemedText type="small" themeColor="textSecondary">
+          백업하면 앞으로 이 기기에서 남기는 기록도 이 계정에 백업돼요. 기기 사진첩의 기록은 로그인하지 않아도 그대로 보여요.
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           [나중에]를 골라도 설정에서 다시 백업할 수 있어요.
         </ThemedText>
@@ -352,7 +356,7 @@ function ChooseRecords() {
     <>
       <View style={styles.header}>
         <ThemedText type="small" themeColor="textSecondary">
-          고른 기록의 메모·장소·날짜를 이 계정에 백업해요. 기기의 기록은 그대로 남아요.
+          고른 기록의 메모·장소·날짜를 이 계정에 백업하고, 앞으로 이 기기에서 남기는 기록도 백업해요. 기기 사진첩의 기록은 그대로 남아요.
         </ThemedText>
         {!account?.subscription.can_upload && <PhotoBackupNote />}
       </View>

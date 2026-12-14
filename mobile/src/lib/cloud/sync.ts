@@ -3,12 +3,15 @@ import type { SQLiteBindValue, SQLiteDatabase } from 'expo-sqlite';
 import type { components } from '@/api/schema';
 import { notifyChange } from '@/db/changes';
 import { inTransaction, SYNCED_MOMENT_COLUMNS, type Moment } from '@/db/moments';
+import { applyBackupChoice } from '@/db/mirror';
 import { getSettings, setSetting } from '@/db/settings';
 import { keepLinkedMomentsInLocal } from '@/db/spaces';
 import { cloudApi, unwrap } from '@/lib/cloud/session';
 
 // 기기 ↔ 서버 동기화 (docs/PLAN.md §3.2). updated_at 최신 우선, 삭제는 deleted_at.
 // sync_state: local_only(서버에 없음) → pending(서버에 있지만 고침) → synced.
+// device: 이 계정에 백업하지 않는 이 기기 기록이라 보내지 않는다 (db/mirror.ts).
+const UNSENT = "sync_state NOT IN ('synced', 'device')";
 
 type SyncMoment = components['schemas']['SyncMoment'];
 type SyncRecordRow = components['schemas']['SyncRecordRow'];
@@ -41,16 +44,17 @@ function recordId(kind: RecordKind, row: Row) {
 
 /** 이 기기에서 바뀐 기록을 서버로 보낸다. 서버에 더 최신 값이 있으면 다음 pull에서 받는다. */
 export async function pushChanges(db: SQLiteDatabase) {
+  await applyBackupChoice(db);
   let pushed = 0;
   for (;;) {
     const moments = await db.getAllAsync<Moment>(
-      `SELECT * FROM moments WHERE sync_state != 'synced' ORDER BY updated_at LIMIT ${PUSH_BATCH}`,
+      `SELECT * FROM moments WHERE ${UNSENT} ORDER BY updated_at LIMIT ${PUSH_BATCH}`,
     );
     const records: { kind: RecordKind; row: Row }[] = [];
     for (const kind of RECORD_KINDS) {
       if (moments.length + records.length >= PUSH_BATCH) break;
       const rows = await db.getAllAsync<Row>(
-        `SELECT * FROM ${kind} WHERE sync_state != 'synced' LIMIT ${PUSH_BATCH - moments.length - records.length}`,
+        `SELECT * FROM ${kind} WHERE ${UNSENT} LIMIT ${PUSH_BATCH - moments.length - records.length}`,
       );
       rows.forEach((row) => records.push({ kind, row }));
     }
@@ -180,12 +184,14 @@ async function mergeMoment(db: SQLiteDatabase, remote: SyncMoment) {
     thumb_uploaded: thumbUploaded,
     original_uploaded: originalUploaded,
     compact_uploaded: compactUploaded,
+    // 서버에서 처음 받는 기록은 다른 기기의 것이다. 이미 있는 행은 이 기기 기록인지를 그대로 둔다.
+    on_device: 0,
   };
   const columns = Object.keys(values);
   await db.runAsync(
     `INSERT INTO moments (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})
      ON CONFLICT (id) DO UPDATE SET ${columns
-       .filter((c) => c !== 'id')
+       .filter((c) => c !== 'id' && c !== 'on_device')
        .map((c) => `${c} = excluded.${c}`)
        .join(', ')}`,
     columns.map((c) => values[c] as SQLiteBindValue),
@@ -213,15 +219,19 @@ async function mergeRecord(db: SQLiteDatabase, remote: SyncRecordRow) {
     data.photo_quality = data.kind === 'cloud' ? (data.photo_quality === 'display' ? 'display' : 'original') : null;
     data.source_album_id = data.kind === 'cloud' ? data.source_album_id ?? null : null;
   }
-  const existing = await db.getFirstAsync<{ updated_at: string }>(
-    `SELECT updated_at FROM ${remote.kind} WHERE ${keys.map((k) => `${k} = ?`).join(' AND ')}`,
+  // album_moments는 앨범을 따르므로 on_device가 없다.
+  const hasOnDevice = remote.kind !== 'album_moments';
+  const existing = await db.getFirstAsync<{ updated_at: string; on_device?: number }>(
+    `SELECT updated_at${hasOnDevice ? ', on_device' : ''} FROM ${remote.kind}
+     WHERE ${keys.map((k) => `${k} = ?`).join(' AND ')}`,
     keys.map((k) => data[k] ?? null),
   );
   if (existing && existing.updated_at >= remote.updated_at) return;
+  // REPLACE는 행을 새로 만들므로 이 기기 것인지(on_device)를 이어서 넣는다. 처음 받는 행은 다른 기기의 것이다.
   await db.runAsync(
-    `INSERT OR REPLACE INTO ${remote.kind} (${columns.join(', ')}, sync_state)
-     VALUES (${columns.map(() => '?').join(', ')}, 'synced')`,
-    columns.map((c) => data[c] ?? null),
+    `INSERT OR REPLACE INTO ${remote.kind} (${columns.join(', ')}, sync_state${hasOnDevice ? ', on_device' : ''})
+     VALUES (${columns.map(() => '?').join(', ')}, 'synced'${hasOnDevice ? ', ?' : ''})`,
+    [...columns.map((c) => data[c] ?? null), ...(hasOnDevice ? [existing?.on_device ?? 0] : [])],
   );
 }
 
@@ -245,7 +255,7 @@ export async function resetAccountSpace(db: SQLiteDatabase) {
 export async function hasLocalChanges(db: SQLiteDatabase) {
   const tables = ['moments', ...RECORD_KINDS];
   for (const table of tables) {
-    const row = await db.getFirstAsync(`SELECT 1 FROM ${table} WHERE sync_state != 'synced' LIMIT 1`);
+    const row = await db.getFirstAsync(`SELECT 1 FROM ${table} WHERE ${UNSENT} LIMIT 1`);
     if (row) return true;
   }
   return false;

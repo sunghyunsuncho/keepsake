@@ -11,6 +11,7 @@ import { notifyChange } from '@/db/changes';
 import { inTransaction } from '@/db/moments';
 import type { AppLanguage } from '@/db/settings';
 import { CloudError, cloudApi, loadSession, unwrap } from '@/lib/cloud/session';
+import { backUpMoments } from '@/lib/cloud/imports';
 import { pushChanges } from '@/lib/cloud/sync';
 import { MEDIA_PERMISSIONS } from '@/lib/photos';
 import { ALREADY_SAVING, whileAwake } from '@/lib/keep-awake';
@@ -221,6 +222,8 @@ export async function addToSharedAlbum(
   quality: Quality,
   chosen: Quality | null = null,
 ) {
+  // 이 계정에 백업하지 않던 이 기기 기록도 공유 앨범에 담으면 백업한다 (db/mirror.ts).
+  await backUpMoments(db, momentIds);
   await pushChanges(db);
   let added = 0;
   for (let i = 0; i < momentIds.length; i += 500) {

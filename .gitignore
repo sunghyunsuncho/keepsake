@@ -3,6 +3,9 @@
 *.log
 logs/
 
+# 개인 Claude 도구 권한 및 로컬 경로
+.claude/settings.json
+
 # Python
 __pycache__/
 *.pyc

@@ -10,6 +10,7 @@ import { ActivityTracker } from '@/components/activity-tracker';
 import { AppLockGate } from '@/components/app-lock-gate';
 import { AppUpdates } from '@/components/app-updates';
 import { CloudSync } from '@/components/cloud-sync';
+import { DeviceMirror } from '@/components/device-mirror';
 import { LocalImportPrompt } from '@/components/local-import-prompt';
 import { NotificationInbox } from '@/components/notification-inbox';
 import { NotificationLinks } from '@/components/notification-links';
@@ -69,6 +70,7 @@ function RootLayout() {
             <SQLiteProvider key={databaseName} databaseName={databaseName} onInit={migrateDb} useSuspense>
               <LocalizationProvider>
                 <StoreDemoSeed />
+                <DeviceMirror />
                 <CloudSync />
                 <WelcomeGate />
                 <LocalImportPrompt />
