@@ -27,7 +27,7 @@ from app.shared import (
     ITEM_QUALITY,
     album_usage,
     capacity,
-    lock_album_row,
+    lock_albums,
     objects_changed,
     personal_free,
     shared_needs,
@@ -245,9 +245,8 @@ def _check_space(db: DbSession, user: User, moment_id: str, variant: str, size: 
         if personal_free(db, user.id) < size:
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Cloud storage limit reached")
         return
-    for album_id in albums:
-        album = lock_album_row(db, album_id)
-        if album is not None and album_usage(album) + size > capacity(db, album):
+    for album in lock_albums(db, albums):
+        if album_usage(album) + size > capacity(db, album):
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "shared album storage is full")
 
 
@@ -279,18 +278,14 @@ def complete_upload(upload_id: str, user: CurrentUser, db: DbSession) -> None:
         db.delete(obj)
         db.commit()
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "uploaded file does not match")
-    usage = db.get(Usage, user.id)
-    assert usage is not None
-    usage.bytes_total += obj.size_bytes
-    usage.object_count += 1
     obj.status = "stored"
     # 다른 기기가 이 사진이 올라온 것을 다음 pull에서 알도록 기록의 변경 번호를 올린다.
     moment = db.get(Moment, (user.id, obj.moment_id))
     if moment is not None:
         locked.sync_seq += 1
         moment.seq = locked.sync_seq
-    # 이 파일을 쓰는 공유 앨범의 사용량을 고친다.
-    objects_changed(db, user.id, [obj.moment_id])
+    # 내 사용량과, 이 파일을 쓰는 공유 앨범의 사용량을 고친다.
+    objects_changed(db, user.id, [obj.moment_id], size=obj.size_bytes, count=1)
     db.commit()
 
 
@@ -351,11 +346,7 @@ def delete_photos(payload: DeletePhotosRequest, user: CurrentUser, db: DbSession
         if (obj.moment_id, obj.variant) in wanted
         and not any(obj.variant in v for v in shared.get(obj.moment_id, {}).values())
     ]
-    usage = db.get(Usage, user.id)
-    for obj in objects:
-        if obj.status == "stored" and usage is not None:
-            usage.bytes_total -= obj.size_bytes
-            usage.object_count -= 1
+    freed = [obj.size_bytes for obj in objects if obj.status == "stored"]
     db.execute(
         update(CloudObject)
         .where(CloudObject.id.in_([obj.id for obj in objects]))
@@ -370,5 +361,7 @@ def delete_photos(payload: DeletePhotosRequest, user: CurrentUser, db: DbSession
         if moment is not None:
             locked.sync_seq += 1
             moment.seq = locked.sync_seq
-    objects_changed(db, user.id, [obj.moment_id for obj in objects])
+    objects_changed(
+        db, user.id, [obj.moment_id for obj in objects], size=-sum(freed), count=-len(freed)
+    )
     db.commit()

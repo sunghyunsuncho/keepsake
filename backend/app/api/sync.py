@@ -16,7 +16,7 @@ from sqlalchemy import delete, select, update
 from app.api.deps import CurrentUser, DbSession
 from app.api.uploads import Variant
 from app.cloud import lock_active_user, stored_variants
-from app.models.cloud import CloudObject, DeviceLink, Moment, SyncRecord, Usage
+from app.models.cloud import CloudObject, DeviceLink, Moment, SyncRecord
 from app.shared import objects_changed, shared_needs
 
 router = APIRouter(prefix="/sync", tags=["sync"])
@@ -177,8 +177,8 @@ def push(payload: PushRequest, user: CurrentUser, db: DbSession) -> PushResponse
             existing.deleted_at, existing.seq = incoming.deleted_at, seq
 
     if deleted_moments:
-        _release_photos(db, user.id, deleted_moments)
-        objects_changed(db, user.id, deleted_moments)
+        freed = _release_photos(db, user.id, deleted_moments)
+        objects_changed(db, user.id, deleted_moments, size=-sum(freed), count=-len(freed))
         db.execute(
             delete(DeviceLink).where(
                 DeviceLink.user_id == user.id, DeviceLink.moment_id.in_(deleted_moments)
@@ -189,8 +189,8 @@ def push(payload: PushRequest, user: CurrentUser, db: DbSession) -> PushResponse
     return PushResponse(stale_moment_ids=stale_moments, stale_record_ids=stale_records)
 
 
-def _release_photos(db: DbSession, user_id: str, moment_ids: list[str]) -> None:
-    """지운 기록의 사진은 정리 작업이 R2에서 지운다. 사용량은 바로 돌려준다.
+def _release_photos(db: DbSession, user_id: str, moment_ids: list[str]) -> list[int]:
+    """지운 기록의 사진은 정리 작업이 R2에서 지운다. 사용량에서 뺄 파일 크기들을 돌려준다.
 
     공유 앨범에 담은 사진은 앨범에 남으므로 그 앨범이 쓰는 파일은 지우지 않는다.
     """
@@ -206,16 +206,13 @@ def _release_photos(db: DbSession, user_id: str, moment_ids: list[str]) -> None:
         ).all()
         if not any(obj.variant in v for v in needs.get(obj.moment_id, {}).values())
     ]
-    usage = db.get(Usage, user_id)
-    for obj in objects:
-        if obj.status == "stored" and usage is not None:
-            usage.bytes_total -= obj.size_bytes
-            usage.object_count -= 1
+    freed = [obj.size_bytes for obj in objects if obj.status == "stored"]
     db.execute(
         update(CloudObject)
         .where(CloudObject.id.in_([obj.id for obj in objects]))
         .values(status="deleting")
     )
+    return freed
 
 
 @router.get("/pull", response_model=PullResponse)

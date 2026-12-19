@@ -16,7 +16,9 @@ docs/PLAN.md §0 '공유 앨범', docs/PRICING.md.
 하루 한 번 jobs.reconcile_shared_usage가 모두 다시 세어 어긋난 값을 바로잡는다.
 
 잠그는 순서: 사용자 행 → 앨범 행(id 순) → shared_moments 행(기록 순) → usage 행. 앨범에서 시작한
-요청(관리자가 사진 빼기 등)은 사용자 행을 잠그지 않는다.
+요청(관리자가 사진 빼기 등)은 사용자 행을 잠그지 않는다. 앨범이 여럿이면 다른 행을 고치기 전에
+모두 잠근다 (lock_albums). 파일이 바뀌어 usage도 고칠 때는 objects_changed에 맡긴다. 먼저 고치면
+recount의 flush가 usage를 shared_moments보다 먼저 잠근다.
 """
 
 import json
@@ -57,6 +59,22 @@ def lock_album_row(db: Session, album_id: str) -> SharedAlbum | None:
         .where(SharedAlbum.id == album_id)
         .with_for_update()
         .execution_options(populate_existing=True)
+    )
+
+
+def lock_albums(db: Session, album_ids: Iterable[str]) -> list[SharedAlbum]:
+    """앨범 여럿을 한 번에 id 순으로 잠근다. 그 사이 지워진 앨범은 빠진다."""
+    ids = set(album_ids)
+    if not ids:
+        return []
+    return list(
+        db.scalars(
+            select(SharedAlbum)
+            .where(SharedAlbum.id.in_(ids))
+            .order_by(SharedAlbum.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
     )
 
 
@@ -234,12 +252,23 @@ def _recount_moments(
         )
 
 
-def objects_changed(db: Session, user_id: str, moment_ids: Iterable[str]) -> None:
-    """내 파일이 올라가거나 지워졌다 (사용자 행을 잠근 요청에서 부른다). 그 기록을 담은 앨범을
-    고친다."""
+def objects_changed(
+    db: Session, user_id: str, moment_ids: Iterable[str], *, size: int, count: int
+) -> None:
+    """내 파일이 올라가거나 지워졌다 (사용자 행을 잠근 요청에서 부른다). 그 기록을 담은 앨범과 내
+    사용량을 고친다. size·count: 저장된 파일의 크기와 수가 바뀐 만큼 (지웠으면 음수).
+
+    usage는 shared_moments를 잠근 뒤에 고친다 (잠그는 순서).
+    """
     ids = sorted(set(moment_ids))
-    albums = [a for a in (lock_album_row(db, i) for i in albums_using(db, user_id, ids)) if a]
-    recount(db, user_id, ids, albums)
+    recount(db, user_id, ids, lock_albums(db, albums_using(db, user_id, ids)))
+    if size or count:
+        db.execute(
+            update(Usage)
+            .where(Usage.user_id == user_id)
+            .values(bytes_total=Usage.bytes_total + size, object_count=Usage.object_count + count)
+            .execution_options(synchronize_session=False)
+        )
 
 
 def recount_album(db: Session, album: SharedAlbum) -> None:
@@ -362,16 +391,13 @@ def refresh_funding(db: Session, album: SharedAlbum) -> None:
 def funding_changed_for_user(db: Session, user_id: str) -> None:
     """이 사람의 할당을 앨범 용량에 세는지가 바뀌었다 (구독 시작·유예 만료). 그 사람의 앨범을
     다시 본다."""
-    for album_id in sorted(
-        db.scalars(
-            select(SharedAlbumMember.album_id).where(
-                SharedAlbumMember.user_id == user_id, SharedAlbumMember.allocated_bytes > 0
-            )
+    album_ids = db.scalars(
+        select(SharedAlbumMember.album_id).where(
+            SharedAlbumMember.user_id == user_id, SharedAlbumMember.allocated_bytes > 0
         )
-    ):
-        album = lock_album_row(db, album_id)
-        if album is not None:
-            refresh_funding(db, album)
+    )
+    for album in lock_albums(db, album_ids):
+        refresh_funding(db, album)
 
 
 # ---------------------------------------------------------------------------
@@ -491,14 +517,11 @@ def remove_my_items(db: Session, user_id: str, moment_ids: list[str]) -> int:
     """내 기록을 모든 공유 앨범에서 뺀다 (기록을 지우며 공유 앨범에서도 빼기로 했을 때). 뺀 수를
     돌려준다."""
     removed = 0
-    for album_id in albums_using(db, user_id, moment_ids):
-        album = lock_album_row(db, album_id)
-        if album is None:
-            continue
+    for album in lock_albums(db, albums_using(db, user_id, moment_ids)):
         item_ids = list(
             db.scalars(
                 select(SharedAlbumItem.id).where(
-                    SharedAlbumItem.album_id == album_id,
+                    SharedAlbumItem.album_id == album.id,
                     SharedAlbumItem.author_id == user_id,
                     SharedAlbumItem.moment_id.in_(moment_ids),
                 )
@@ -522,10 +545,8 @@ def leave_all(db: Session, user_id: str) -> list[tuple[list[str], str, int]]:
     ) | set(
         db.scalars(select(SharedAlbumItem.album_id).where(SharedAlbumItem.author_id == user_id))
     )
-    for album_id in sorted(album_ids):
-        album = lock_album_row(db, album_id)
-        if album is None:
-            continue
+    for album in lock_albums(db, album_ids):
+        album_id = album.id
         count = len(items_of_author(db, album_id, user_id))
         title = album.title
         if db.get(SharedAlbumMember, (album_id, user_id)) is not None:

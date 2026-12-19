@@ -136,3 +136,28 @@ def test_adding_items_while_another_upload_to_the_album_completes(client, db, en
 
     assert (added.status_code, completed.status_code) == (200, 204)
     assert_usage_is_exact(client, db, a)
+
+
+def test_removing_my_photo_everywhere_while_an_admin_removes_it(client, db, engine):
+    # 여러 앨범에서 뺄 때는 앨범을 모두 잠근 뒤에 shared_moments를 잠근다.
+    _, admin = subscriber(client)
+    _, a = subscriber(client)
+    moment_id = push_moment(client, a)
+    store(client, a, moment_id, "display", b"12345")
+    album_ids = sorted(new_album(client, admin, allocated=20)["id"] for _ in range(2))
+    for album_id in album_ids:
+        invite_and_join(client, admin, album_id, a, "A")
+        add(client, a, album_id, moment_id)
+    [item] = items(client, admin, album_ids[1])
+
+    mine, removed = overlap(
+        engine,
+        lambda: client.post(
+            "/shared-albums/my-items/remove", headers=a, json={"moment_ids": [moment_id]}
+        ),
+        lambda: client.delete(f"/shared-albums/{album_ids[1]}/items/{item['id']}", headers=admin),
+        "SELECT shared_moments.user_id",
+    )
+
+    assert (mine.status_code, removed.status_code) == (200, 204)
+    assert_usage_is_exact(client, db, a, admin)
