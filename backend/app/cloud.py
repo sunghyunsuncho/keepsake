@@ -31,12 +31,16 @@ def lock_user(db: Session, user_id: str) -> User:
     """사용자 행을 잠근다. 사용량·사진·동기화 번호를 바꾸는 요청은 모두 이것부터 해서
     같은 사용자의 요청이 차례로 처리되게 한다 (잠그는 순서가 같아 교착도 생기지 않는다).
 
+    key_share(FOR NO KEY UPDATE): 이 사용자를 FK로 가리키는 행(활동 기록·댓글 등)을 넣는 요청은
+    막지 않는다. FOR UPDATE로 잠그면 앨범이나 항목을 먼저 잠근 요청이 활동 기록을 넣다가 이 행을
+    기다려 교착이 된다.
+
     populate_existing: 인증할 때 읽어 둔 값이 아니라 잠근 뒤의 최신 값을 돌려준다.
     """
     user = db.scalar(
         select(User)
         .where(User.id == user_id)
-        .with_for_update()
+        .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     )
     if user is None:
