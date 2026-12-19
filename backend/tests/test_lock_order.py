@@ -11,10 +11,11 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
-from sqlalchemy import event, text
+from sqlalchemy import delete, event, text
+from sqlalchemy.orm import Session
 
 from app import jobs
-from app.models.cloud import SharedAlbum
+from app.models.cloud import SharedAlbum, SharedMoment, Usage
 from tests.test_shared_albums import (  # noqa: F401
     add,
     invite_and_join,
@@ -161,3 +162,54 @@ def test_removing_my_photo_everywhere_while_an_admin_removes_it(client, db, engi
 
     assert (mine.status_code, removed.status_code) == (200, 204)
     assert_usage_is_exact(client, db, a, admin)
+
+
+def test_adding_a_photo_while_its_own_upload_completes(client, db, engine):
+    # 서로의 변경을 못 보면 방금 올린 파일이 앨범 사용량에서 빠진다.
+    _, a = subscriber(client)
+    album_id = new_album(client, a)["id"]
+    moment_id = push_moment(client, a)
+    store(client, a, moment_id, "thumb", b"123")
+    complete = uploaded(client, a, moment_id, "display", b"12345")
+
+    added, completed = overlap(
+        engine,
+        lambda: add(client, a, album_id, moment_id),
+        complete,
+        "SELECT shared_moments.user_id",
+    )
+
+    assert (added.status_code, completed.status_code) == (200, 204)
+    db.expire_all()
+    assert db.get(SharedAlbum, album_id).bytes_total == 3 + 5
+    assert_usage_is_exact(client, db, a)
+
+
+def test_daily_recount_while_an_upload_completes(client, db, engine):
+    # 파일을 읽은 뒤 끝난 업로드를 빼고 세면, 바로잡는 작업이 맞는 값을 덮어쓴다.
+    db.execute(delete(SharedAlbum))
+    db.execute(delete(SharedMoment))
+    db.commit()
+    user_id, a = subscriber(client)
+    album_id = new_album(client, a)["id"]
+    moment_id = push_moment(client, a)
+    add(client, a, album_id, moment_id)
+    complete = uploaded(client, a, moment_id, "display", b"12345")
+
+    def daily_recount():
+        with Session(engine, autoflush=False, expire_on_commit=False) as session:
+            jobs.reconcile_shared_usage(session)
+
+    _, completed = overlap(
+        engine,
+        daily_recount,
+        complete,
+        # 앨범별로 센 다음, 사용자별로 세는 단계에서 파일을 읽은 직후
+        "SELECT shared_moments.moment_id FROM",
+        "SELECT cloud_objects.id",
+    )
+
+    assert completed.status_code == 204
+    db.expire_all()
+    assert db.get(Usage, user_id).shared_bytes == 5
+    assert_usage_is_exact(client, db, a)

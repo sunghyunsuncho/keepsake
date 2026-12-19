@@ -775,6 +775,8 @@ def reconcile_shared_usage(db: Session) -> None:
     )
     for user_id in sorted(user_ids):
         try:
+            # 세는 동안 업로드가 끝나면 그 파일을 빼고 센 값으로 덮어쓰게 된다.
+            lock_user(db, user_id)
             moments = set(
                 db.scalars(
                     select(SharedAlbumItem.moment_id).where(SharedAlbumItem.author_id == user_id)

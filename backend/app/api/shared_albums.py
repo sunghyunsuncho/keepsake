@@ -1381,6 +1381,8 @@ def add_items(
     """내 기록을 담는다. 개인 안전 보관에 이미 있는 파일은 다시 올리지 않고 앨범 용량으로 옮겨 센다.
     없는 파일은 내 기기가 다음 동기화에서 올린다. 앨범 용량을 넘으면 담지 않는다.
     """
+    # 같은 사진의 업로드 완료와 겹치면 서로의 변경을 못 봐 앨범 사용량에서 그 파일이 빠진다.
+    lock_active_user(db, user.id)
     album = _lock_album(db, album_id)
     _membership(db, album_id, user.id)
     quality = payload.photo_quality
